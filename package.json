@@ -1,0 +1,19 @@
+{
+  "name": "uni-finder",
+  "private": true,
+  "version": "0.0.0",
+  "description": "UniFinder — find universities, campuses, programs and hostels in Pakistan (React + Node.js + MySQL)",
+  "scripts": {
+    "install:all": "npm install && npm --prefix client install && npm --prefix server install",
+    "dev": "concurrently -n client,server -c cyan,green \"npm --prefix client start\" \"npm --prefix server start\"",
+    "dev:client": "npm --prefix client start",
+    "dev:server": "npm --prefix server start",
+    "build": "npm --prefix client run build",
+    "lint": "npm --prefix client run lint",
+    "test": "npm --prefix server test",
+    "server": "npm --prefix server run serve"
+  },
+  "devDependencies": {
+    "concurrently": "^10.0.7"
+  }
+}

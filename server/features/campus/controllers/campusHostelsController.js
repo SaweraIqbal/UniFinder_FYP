@@ -190,6 +190,104 @@ export const addHostel = async (req, res) => {
   }
 };
 
+export const updateHostel = async (req, res) => {
+  const { hostelId } = req.params;
+  const {
+    name, hostel_type, gender,
+    rooms, rent_min, walk_dist, distance_km, latitude, longitude, contact, address, amenities,
+  } = req.body;
+
+  if (name !== undefined && !name?.trim()) {
+    return res.status(400).json({ message: "Hostel name is required." });
+  }
+
+  const hostelDistance = toNumberOrNull(distance_km);
+  const hostelLat      = toNumberOrNull(latitude);
+  const hostelLng      = toNumberOrNull(longitude);
+
+  if (hostelDistance !== null && (hostelDistance < 0 || hostelDistance > 5)) {
+    return res.status(400).json({ message: "Distance from campus must be between 0 and 5 km." });
+  }
+  if ((hostelLat !== null && (hostelLat < -90 || hostelLat > 90)) ||
+      (hostelLng !== null && (hostelLng < -180 || hostelLng > 180))) {
+    return res.status(400).json({ message: "Latitude and longitude must be valid GPS coordinates." });
+  }
+  if ((hostelLat !== null) !== (hostelLng !== null)) {
+    return res.status(400).json({ message: "Latitude and longitude must be provided together." });
+  }
+
+  try {
+    const existing = await q(
+      `SELECT id, campus_id FROM campus_hostels WHERE id = ? LIMIT 1`,
+      [hostelId]
+    );
+    if (!existing.length) return res.status(404).json({ message: "Hostel not found." });
+
+    const campusId = existing[0].campus_id;
+    const campusRows = await q("SELECT lat, lng FROM campuses WHERE id = ? LIMIT 1", [campusId]);
+    const campusLat = toNumberOrNull(campusRows[0]?.lat);
+    const campusLng = toNumberOrNull(campusRows[0]?.lng);
+
+    if (hostelLat !== null && campusLat !== null && campusLng !== null) {
+      if (haversineKm(campusLat, campusLng, hostelLat, hostelLng) > 5) {
+        return res.status(400).json({ message: "Hostel must be within 5 km of the campus." });
+      }
+    }
+
+    const finalDistance = hostelDistance ?? (
+      hostelLat !== null && campusLat !== null && campusLng !== null
+        ? Number(haversineKm(campusLat, campusLng, hostelLat, hostelLng).toFixed(1))
+        : undefined
+    );
+
+    if (finalDistance !== undefined && finalDistance !== null && (finalDistance < 0 || finalDistance > 5)) {
+      return res.status(400).json({ message: "Hostel distance must be between 0 and 5 km." });
+    }
+
+    const cols = [];
+    const vals = [];
+
+    const maybeSet = (col, val) => { if (val !== undefined) { cols.push(col); vals.push(val); } };
+
+    maybeSet("name",        name?.trim() || undefined);
+    maybeSet("hostel_type", hostel_type);
+    maybeSet("gender",      gender);
+    maybeSet("rooms",       rooms !== undefined ? toNumberOrNull(rooms) : undefined);
+    maybeSet("rent_min",    rent_min);
+    maybeSet("walk_dist",   walk_dist);
+    maybeSet("contact",     contact);
+    maybeSet("address",     address?.trim() ?? undefined);
+    if (amenities !== undefined) maybeSet("amenities", JSON.stringify(parseFormArray(amenities)));
+    if (latitude  !== undefined) maybeSet("latitude",    hostelLat);
+    if (longitude !== undefined) maybeSet("longitude",   hostelLng);
+    if (finalDistance !== undefined) maybeSet("distance_km", finalDistance !== null ? Number(finalDistance).toFixed(1) : null);
+
+    if (!cols.length) return res.status(400).json({ message: "No fields to update." });
+
+    await q(
+      `UPDATE campus_hostels SET ${cols.map((c) => `${c}=?`).join(", ")}, updated_at=NOW() WHERE id=?`,
+      [...vals, hostelId]
+    );
+
+    return res.json({ message: "Hostel updated.", distance_km: finalDistance ?? null });
+  } catch (e) {
+    return res.status(500).json({ message: "DB error", error: e.message });
+  }
+};
+
+export const deleteHostel = async (req, res) => {
+  const { hostelId } = req.params;
+  try {
+    const rows = await q("SELECT id FROM campus_hostels WHERE id = ? LIMIT 1", [hostelId]);
+    if (!rows.length) return res.status(404).json({ message: "Hostel not found." });
+    // Photos are cascade-deleted via FK constraint on campus_hostel_photos
+    await q("DELETE FROM campus_hostels WHERE id = ?", [hostelId]);
+    return res.json({ message: "Hostel deleted." });
+  } catch (e) {
+    return res.status(500).json({ message: "DB error", error: e.message });
+  }
+};
+
 export const listHostels = async (req, res) => {
   try {
     const [hostels, campus] = await Promise.all([

@@ -158,6 +158,8 @@ const PROFILE_COLUMNS = [
   ["domicile_province",     "VARCHAR(60)  NULL"],
   ["domicile_district",     "VARCHAR(60)  NULL"],
   ["city",                  "VARCHAR(100) NULL"],
+  ["lat",                   "DECIMAL(10,8) NULL"],
+  ["lng",                   "DECIMAL(11,8) NULL"],
   ["religion",              "VARCHAR(50)  NULL"],
   ["blood_group",           "VARCHAR(10)  NULL"],
   ["disability_notes",      "TEXT         NULL"],

@@ -1,8 +1,9 @@
 
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../../auth/AuthContext";
 import { setFlash } from "../../../shared/utils/flash";
+import { toast } from "react-toastify";
 
 import HostelOwnerLayout, {
   NAV_ITEMS,
@@ -18,16 +19,19 @@ const emptyDetails = { profile: {}, rooms: [], listing: null, photos: [] };
 
 export default function HostelOwnerDashboard() {
   const [active, setActive] = useState("overview");
-  const [hostels, setHostels] = useState([]);
+  const [hostels, setHostels] = useState([]);         // approved only — used for dashboard sections
+  const [allHostels, setAllHostels] = useState([]);   // all statuses — used for the dropdown
   const [selectedHostelId, setSelectedHostelId] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [details, setDetails] = useState(emptyDetails);
   const [completion, setCompletion] = useState(null);
+  const [campusVisibility, setCampusVisibility] = useState(null);
   const [campuses, setCampuses] = useState([]);
   const [ownerName, setOwnerName] = useState("Hostel Owner");
 
   const navigate = useNavigate();
+  const location = useLocation();
   const { logout: authLogout } = useAuth();
   const user = useMemo(() => {
     try { return JSON.parse(sessionStorage.getItem("user") || "{}"); }
@@ -38,6 +42,18 @@ export default function HostelOwnerDashboard() {
 
   const title =
     NAV_ITEMS.find((n) => n.id === active)?.label ?? "Overview";
+
+  // Show a toast when redirected back after adding a new hostel
+  useEffect(() => {
+    if (location.state?.newHostelName) {
+      toast.info(
+        `"${location.state.newHostelName}" was submitted — approval is pending.`,
+        { autoClose: 6000 }
+      );
+      // Clear the state so it doesn't re-fire on re-renders
+      window.history.replaceState({}, "");
+    }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const loadHostels = async () => {
@@ -65,16 +81,16 @@ export default function HostelOwnerDashboard() {
           );
         }
 
-        const allHostels = Array.isArray(data.hostels)
+        const fetchedHostels = Array.isArray(data.hostels)
           ? data.hostels
           : [];
-        const roleHostels = allHostels.filter((hostel) =>
+        const roleHostels = fetchedHostels.filter((hostel) =>
           campusHostel ? hostel.hostel_type === "university" : hostel.hostel_type === "private"
         );
         const list = roleHostels;
 
-        const hasApproved = list.some((hostel) => hostel.status === "approved");
-        if (!hasApproved) {
+        const approvedList = list.filter((hostel) => hostel.status === "approved");
+        if (!approvedList.length) {
           navigate(
             list.length ? "/hostel/registration-status" : `/hostel/register/${registrationRole}`,
             { replace: true }
@@ -82,16 +98,17 @@ export default function HostelOwnerDashboard() {
           return;
         }
 
-        setHostels(list);
+        setAllHostels(list);
+        setHostels(approvedList);
 
         setSelectedHostelId((previousId) => {
-          const stillExists = list.some(
+          const stillExists = approvedList.some(
             (hostel) => hostel.id === previousId
           );
 
           return stillExists
             ? previousId
-            : list[0]?.id || "";
+            : approvedList[0]?.id || "";
         });
       } catch (err) {
         setError(err.message || "Something went wrong");
@@ -120,13 +137,18 @@ export default function HostelOwnerDashboard() {
 
     const loadDetails = async () => {
       try {
-        const [profileRes, roomsRes, listingRes, photosRes, completionRes] =
+        const [profileRes, roomsRes, listingRes, photosRes, completionRes, nearbyRes] =
           await Promise.all([
             fetch(`${base}/profile`, { headers }).then((res) => res.json()),
             fetch(`${base}/rooms`, { headers }).then((res) => res.json()),
             fetch(`${base}/listing`, { headers }).then((res) => res.json()),
             fetch(`${base}/photos`, { headers }).then((res) => res.json()),
             fetch(`${base}/completion`, { headers }).then((res) => res.json()),
+            campusHostel
+              ? Promise.resolve(null)
+              : fetch(`${base}/nearby-campuses`, { headers }).then((res) =>
+                  res.ok ? res.json() : null
+                ).catch(() => null),
           ]);
 
         if (cancelled) return;
@@ -140,6 +162,9 @@ export default function HostelOwnerDashboard() {
           photos: Array.isArray(photosRes.photos) ? photosRes.photos : [],
         });
         setCompletion(completionRes.completion || null);
+        if (!campusHostel && nearbyRes) {
+          setCampusVisibility(nearbyRes);
+        }
       } catch (err) {
         if (!cancelled) setError(err.message || "Could not load dashboard details.");
       }
@@ -219,29 +244,48 @@ export default function HostelOwnerDashboard() {
 
       {!loading && !error && selectedHostel && (
         <>
-          {hostels.length > 0 && (
+          {allHostels.length > 0 && (
             <div className="mb-5 rounded-2xl border border-slate-200 bg-white p-4">
-              <label
-                htmlFor="selected-hostel"
-                className="mb-2 block text-sm font-medium text-slate-700"
-              >
-                Select Hostel
-              </label>
+              <div className="mb-2 flex items-center justify-between gap-3">
+                <label
+                  htmlFor="selected-hostel"
+                  className="text-sm font-medium text-slate-700"
+                >
+                  Select Hostel
+                </label>
+                <button
+                  type="button"
+                  onClick={() => navigate(`/hostel/register/${registrationRole}`)}
+                  className="rounded-xl bg-[#ff6a00] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#e65f00]"
+                >
+                  + Add Hostel
+                </button>
+              </div>
 
               <select
                 id="selected-hostel"
                 value={selectedHostelId}
-                onChange={(e) =>
-                  setSelectedHostelId(e.target.value)
-                }
+                onChange={(e) => {
+                  const picked = allHostels.find((h) => h.id === e.target.value);
+                  if (picked && picked.status !== "approved") {
+                    toast.info(
+                      `"${picked.name}" is awaiting approval and not yet accessible.`,
+                      { autoClose: 5000 }
+                    );
+                    return; // keep the current approved hostel selected
+                  }
+                  setSelectedHostelId(e.target.value);
+                }}
                 className="w-full rounded-xl border border-slate-200 p-3"
               >
-                {hostels.map((hostel) => (
-                  <option
-                    key={hostel.id}
-                    value={hostel.id}
-                  >
+                {allHostels.map((hostel) => (
+                  <option key={hostel.id} value={hostel.id}>
                     {hostel.name}
+                    {hostel.status !== "approved"
+                      ? hostel.status === "rejected"
+                        ? " — Rejected"
+                        : " — Approval pending"
+                      : ""}
                   </option>
                 ))}
               </select>
@@ -252,6 +296,7 @@ export default function HostelOwnerDashboard() {
             <OverviewSection
               data={overview}
               onNavigate={setActive}
+              campusVisibility={campusHostel ? null : campusVisibility}
             />
           ) : active === "profile" ? (
             selectedHostel ? (

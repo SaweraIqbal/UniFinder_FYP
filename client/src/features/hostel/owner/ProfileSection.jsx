@@ -181,23 +181,56 @@ export default function ProfileSection({
   const mapLng = parseFloat(mapParts[1]);
   const hasMapPin = Number.isFinite(mapLat) && Number.isFinite(mapLng);
 
-  const useCurrentLocation = () => setPicker("locate");
+  const [locatingGps, setLocatingGps] = useState(false);
+
+  const useCurrentLocation = () => {
+    if (!navigator.geolocation) {
+      toast.error("Geolocation is not supported by your browser.");
+      return;
+    }
+    setLocatingGps(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const la = pos.coords.latitude.toFixed(6);
+        const ln = pos.coords.longitude.toFixed(6);
+        set('gps', `${la}, ${ln}`);
+        setLocatingGps(false);
+        toast.info(`GPS coordinates set to: ${la}, ${ln}. Click "Save Profile" below to apply changes.`, {
+          autoClose: 5000,
+        });
+      },
+      (err) => {
+        setLocatingGps(false);
+        toast.info(err.code === 1 ? "Location permission denied. Opening map picker…" : "Could not detect GPS. Opening map…");
+        setPicker("locate");
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  };
 
   const validate = () => {
     const e = {};
     if (!String(form.name ?? '').trim()) e.name = 'Enter the hostel name.';
-    if (!String(form.about ?? '').trim()) e.about = 'Add a short introduction.';
     if (hostelRole === 'campus_hostel' && !form.campusId) e.campusId = 'Select the affiliated campus.';
-    if (!String(form.address ?? '').trim()) e.address = 'Enter the full address.';
-    const parts = String(form.gps ?? '').split(',').map(x => Number(x.trim()));
-    if (!String(form.gps ?? '').trim() || parts.length !== 2 ||
-        !parts.every(Number.isFinite) || parts[0] < -90 || parts[0] > 90 ||
-        parts[1] < -180 || parts[1] > 180) {
-      e.gps = 'Enter valid GPS coordinates as latitude, longitude.';
+
+    if (form.gps?.trim()) {
+      const parts = String(form.gps).split(',').map((x) => Number(x.trim()));
+      if (
+        parts.length !== 2 ||
+        !parts.every(Number.isFinite) ||
+        parts[0] < -90 ||
+        parts[0] > 90 ||
+        parts[1] < -180 ||
+        parts[1] > 180
+      ) {
+        e.gps = 'Enter valid GPS coordinates as latitude, longitude.';
+      }
     }
-    if (!form.floors || Number(form.floors) < 1) e.floors = 'Enter the number of floors.';
-    if (!String(form.owner?.name ?? '').trim() || !String(form.owner?.contact ?? '').trim()) e.owner = 'Enter owner name and contact.';
-    if (!String(form.warden?.name ?? '').trim() || !String(form.warden?.contact ?? '').trim()) e.warden = 'Enter warden name and contact.';
+
+    if (form.floors && (Number(form.floors) < 1 || Number(form.floors) > 200)) {
+      e.floors = 'Enter a valid number of floors (1-200).';
+    }
+
     setErrors(e);
     return Object.keys(e).length === 0;
   };
@@ -241,17 +274,22 @@ const handleSaveProfile = async () => {
     }
 
     const payload = {
-      name: form.name,
-      about: form.about,
-      gender: form.gender,
-      address: form.address,
-      nearby_distance: form.nearbyDistance,
-      floors: Number(form.floors),
-      owner_name: form.owner.name,
-      owner_contact: form.owner.contact,
-      warden_name: form.warden.name,
-      warden_contact: form.warden.contact,
+      name: form.name?.trim() || "",
+      about: form.about?.trim() || "",
+      gender: form.gender || "boys",
+      address: form.address?.trim() || "",
+      nearby_distance: form.nearbyDistance?.trim() || "",
+      owner_name: form.owner?.name?.trim() || "",
+      owner_contact: form.owner?.contact?.trim() || "",
+      warden_name: form.warden?.name?.trim() || "",
+      warden_contact: form.warden?.contact?.trim() || "",
     };
+
+    if (form.floors && Number.isInteger(Number(form.floors)) && Number(form.floors) >= 1) {
+      payload.floors = Number(form.floors);
+    } else {
+      payload.floors = null;
+    }
 
     if (hasGps) {
       payload.lat = gpsParts[0];
@@ -407,9 +445,10 @@ const handleSaveProfile = async () => {
                 <button
                   type="button"
                   onClick={useCurrentLocation}
-                  className="rounded-xl bg-white px-4 py-2 text-sm font-medium shadow-md hover:bg-slate-50"
+                  disabled={locatingGps}
+                  className="rounded-xl bg-white px-4 py-2 text-sm font-medium shadow-md hover:bg-slate-50 disabled:opacity-60 transition-colors"
                 >
-                  Use current location
+                  {locatingGps ? 'Detecting GPS…' : 'Use current location'}
                 </button>
               </div>
             </div>
@@ -419,7 +458,12 @@ const handleSaveProfile = async () => {
                 lat={hasMapPin ? mapLat : ''}
                 lng={hasMapPin ? mapLng : ''}
                 autoLocate={picker === 'locate'}
-                onConfirm={(la, ln) => set('gps', `${la}, ${ln}`)}
+                onConfirm={(la, ln) => {
+                  set('gps', `${la}, ${ln}`);
+                  toast.info(`Pin placed at: ${parseFloat(la).toFixed(5)}, ${parseFloat(ln).toFixed(5)}. Click "Save Profile" below to apply changes.`, {
+                    autoClose: 5000,
+                  });
+                }}
                 onClose={() => setPicker(null)}
               />
             )}
@@ -431,9 +475,19 @@ const handleSaveProfile = async () => {
               </Field>
               <p className="-mt-3 text-xs text-slate-500">Enter latitude, longitude manually, or use the current-location button on the map.</p>
               <Field label="Total Floors" htmlFor="h-floors" error={errors.floors}>
-                <input id="h-floors" type="number" min="1" className={input}
-                  value={form.floors} onChange={(e) => set('floors', e.target.value)} />
-              </Field>
+  <input
+    id="h-floors"
+    type="number"
+    min="1"
+    max="20"
+    step="1"
+    placeholder="e.g., 3"
+    className={input}
+    value={form.floors}
+    onChange={(e) => set('floors', e.target.value)}
+  />
+</Field>
+
               <p className="rounded-xl bg-slate-50 p-4 text-xs leading-relaxed text-slate-500">
                 Open the map to drop a pin and drag it to the exact spot, or use your current
                 location. The chosen coordinates appear in the field above.

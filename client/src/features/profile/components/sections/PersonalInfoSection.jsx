@@ -4,14 +4,19 @@
  */
 import { useState } from "react";
 import { toast } from "react-toastify";
+import { MapPin } from "lucide-react";
 import SectionCard from "../SectionCard";
 import UploadDropzone from "../UploadDropzone";
 import DatePicker from "../DatePicker";
-import { fetchProfileForEdit, saveProfile } from "../../api/studentProfile";
+import { fetchProfileForEdit, saveProfile, uploadAvatar } from "../../api/studentProfile";
 import {
   PERSONAL_REQUIRED_FIELDS,
   PERSONAL_FIELD_LABELS,
 } from "../../config/profileRequirements";
+import { fileUrl } from "../../../../shared/api/client";
+import { useAuth } from "../../../auth/AuthContext.jsx";
+import GoogleMapPicker from "../../../../shared/components/GoogleMapPicker";
+import GoogleMapPreview from "../../../../shared/components/GoogleMapPreview";
 
 const PAKISTAN_PROVINCES = [
   "Punjab", "Sindh", "Khyber Pakhtunkhwa", "Balochistan",
@@ -42,39 +47,62 @@ const Input = ({ error, ...props }) => (
 );
 
 export default function PersonalInfoSection({ profile, onProfileSaved, onEditChange }) {
-  const [isEditing, setIsEditing] = useState(false);
-  const [isSaving,  setIsSaving]  = useState(false);
-  const [savedOk,   setSavedOk]   = useState(false);
-  const [form, setForm]           = useState({});
-  const [errors, setErrors]       = useState({});
+  const { updateUser } = useAuth();
+  const [isEditing,    setIsEditing]    = useState(false);
+  const [isSaving,     setIsSaving]     = useState(false);
+  const [savedOk,      setSavedOk]      = useState(false);
+  const [fetchingEdit, setFetchingEdit] = useState(false);
+  const [form,         setForm]         = useState({});
+  const [errors,       setErrors]       = useState({});
+  const [pickerOpen,   setPickerOpen]   = useState(false);
 
-  // Populate form from full (unmasked) profile when entering edit mode
+  /** Build a form object from any profile-shaped data source */
+  const buildForm = (src) => ({
+    full_name:         src.full_name         || "",
+    father_name:       src.father_name       || "",
+    dob:               src.dob ? src.dob.split("T")[0] : "",
+    gender:            src.gender            || "",
+    cnic:              src.cnic              || "",
+    mobile:            src.mobile            || "",
+    nationality:       src.nationality       || "Pakistani",
+    domicile_province: src.domicile_province || "",
+    domicile_district: src.domicile_district || "",
+    city:              src.city              || "",
+    address:           src.address           || "",
+    lat:               src.lat               || "",
+    lng:               src.lng               || "",
+    religion:          src.religion          || "",
+    blood_group:       src.blood_group       || "",
+    disability_notes:  src.disability_notes  || "",
+    guardian_contact:  src.guardian_contact  || "",
+    photo_url:         src.photo_url         || "",
+    cnic_doc_url:      src.cnic_doc_url      || "",
+    username:          src.username          || "",
+  });
+
   const startEdit = async () => {
-    const { ok, data } = await fetchProfileForEdit();
-    if (ok && data) {
-      setForm({
-        full_name:         data.full_name         || "",
-        father_name:       data.father_name       || "",
-        dob:               data.dob ? data.dob.split("T")[0] : "",
-        gender:            data.gender            || "",
-        cnic:              data.cnic              || "",
-        mobile:            data.mobile            || "",
-        nationality:       data.nationality       || "Pakistani",
-        domicile_province: data.domicile_province || "",
-        domicile_district: data.domicile_district || "",
-        city:              data.city              || "",
-        address:           data.address           || "",
-        religion:          data.religion          || "",
-        blood_group:       data.blood_group       || "",
-        disability_notes:  data.disability_notes  || "",
-        guardian_contact:  data.guardian_contact  || "",
-        photo_url:         data.photo_url         || "",
-        cnic_doc_url:      data.cnic_doc_url      || "",
-        username:          data.username          || "",
-      });
-    }
     setErrors({});
+
+    // Step 1 — open the form immediately using whatever data is already in memory.
+    // The read-only view already has this data so the user sees something instantly.
+    if (profile) {
+      setForm(buildForm(profile));
+    }
     setIsEditing(true);
+
+    // Step 2 — fetch the unmasked version in the background to replace CNIC/mobile
+    // placeholders (XXXXX-XXXXXXX-8 → real value).
+    setFetchingEdit(true);
+    try {
+      const { ok, data } = await fetchProfileForEdit();
+      if (ok && data) {
+        setForm(buildForm(data));
+      }
+    } catch {
+      // Network error — masked values stay; user can still edit all other fields.
+    } finally {
+      setFetchingEdit(false);
+    }
   };
 
   const cancel = () => { setIsEditing(false); setErrors({}); };
@@ -134,6 +162,20 @@ export default function PersonalInfoSection({ profile, onProfileSaved, onEditCha
     onProfileSaved?.();
   };
 
+  /**
+   * Avatar upload — uses the dedicated /upload/avatar endpoint so the file
+   * lands in /uploads/students/{id}/avatar/ (publicly served, no auth header needed).
+   * Also syncs the navbar via AuthContext.
+   */
+  const handlePhotoUploaded = (url) => {
+    set("photo_url", url);
+    updateUser({ avatar: fileUrl(url) });
+  };
+
+  // ── Upload function passed to the photo UploadDropzone ───────────────────
+  // Wraps uploadAvatar to match the (file, docType, onProgress) signature
+  const avatarUploadFn = (file, _docType, onProgress) => uploadAvatar(file, onProgress);
+
   // Check completeness from displayed (masked) profile
   const isComplete = PERSONAL_REQUIRED_FIELDS.every((f) => Boolean(profile?.[f]));
 
@@ -144,7 +186,7 @@ export default function PersonalInfoSection({ profile, onProfileSaved, onEditCha
       helperText="Your details as they appear on your CNIC. Required fields are marked with an orange asterisk."
       isComplete={isComplete}
       isEditing={isEditing}
-      isSaving={isSaving}
+      isSaving={isSaving || fetchingEdit}
       savedOk={savedOk}
       onEdit={startEdit}
       onSave={handleSave}
@@ -190,12 +232,42 @@ export default function PersonalInfoSection({ profile, onProfileSaved, onEditCha
 
           {/* Row 3 */}
           <Field label={PERSONAL_FIELD_LABELS.cnic} required error={errors.cnic}>
-            <Input value={form.cnic} onChange={(e) => set("cnic", e.target.value)}
-              placeholder="12345-1234567-1" error={errors.cnic} />
+            <div className="relative">
+              <Input
+                value={form.cnic}
+                onChange={(e) => set("cnic", e.target.value)}
+                placeholder="12345-1234567-1"
+                error={errors.cnic}
+                disabled={fetchingEdit}
+              />
+              {fetchingEdit && (
+                <span className="absolute right-3 top-1/2 -translate-y-1/2">
+                  <svg className="w-3.5 h-3.5 animate-spin text-slate-400" fill="none" viewBox="0 0 24 24">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/>
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"/>
+                  </svg>
+                </span>
+              )}
+            </div>
           </Field>
           <Field label={PERSONAL_FIELD_LABELS.mobile} required error={errors.mobile}>
-            <Input value={form.mobile} onChange={(e) => set("mobile", e.target.value)}
-              placeholder="03XX-XXXXXXX" error={errors.mobile} />
+            <div className="relative">
+              <Input
+                value={form.mobile}
+                onChange={(e) => set("mobile", e.target.value)}
+                placeholder="03XX-XXXXXXX"
+                error={errors.mobile}
+                disabled={fetchingEdit}
+              />
+              {fetchingEdit && (
+                <span className="absolute right-3 top-1/2 -translate-y-1/2">
+                  <svg className="w-3.5 h-3.5 animate-spin text-slate-400" fill="none" viewBox="0 0 24 24">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/>
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"/>
+                  </svg>
+                </span>
+              )}
+            </div>
           </Field>
 
           {/* Row 4 */}
@@ -223,19 +295,56 @@ export default function PersonalInfoSection({ profile, onProfileSaved, onEditCha
               placeholder="Current city" error={errors.city} />
           </Field>
 
-          {/* Full-width address */}
+          {/* Full-width address & Map Pin */}
           <div className="sm:col-span-2">
-            <Field label={PERSONAL_FIELD_LABELS.address} required error={errors.address}>
-              <textarea
-                value={form.address}
-                onChange={(e) => set("address", e.target.value)}
-                rows={2}
-                placeholder="Permanent address"
-                className={`w-full px-3 py-2 rounded-xl border text-sm text-slate-800
-                  focus:outline-none focus:ring-2 focus:ring-orange-300 resize-none
-                  ${errors.address ? "border-red-300 bg-red-50" : "border-slate-200"}`}
-              />
-            </Field>
+            <div className="flex items-center justify-between mb-1">
+              <label className="block text-sm font-medium text-slate-700">
+                {PERSONAL_FIELD_LABELS.address} <span className="text-orange-500">*</span>
+              </label>
+              <button
+                type="button"
+                onClick={() => setPickerOpen(true)}
+                className="inline-flex items-center gap-1 text-xs font-semibold text-orange-600 hover:text-orange-700 transition-colors"
+              >
+                <MapPin size={12} /> {form.lat && form.lng ? "Adjust map pin" : "Pin location on map"}
+              </button>
+            </div>
+            <textarea
+              value={form.address}
+              onChange={(e) => set("address", e.target.value)}
+              rows={2}
+              placeholder="Permanent address"
+              className={`w-full px-3 py-2 rounded-xl border text-sm text-slate-800
+                focus:outline-none focus:ring-2 focus:ring-orange-300 resize-none
+                ${errors.address ? "border-red-300 bg-red-50" : "border-slate-200"}`}
+            />
+            {errors.address && <p className="mt-1 text-xs text-red-600">{errors.address}</p>}
+
+            {(form.address || (form.lat && form.lng)) && (
+              <div className="mt-2.5 rounded-xl border border-slate-200 overflow-hidden shadow-xs">
+                <GoogleMapPreview
+                  lat={form.lat}
+                  lng={form.lng}
+                  query={form.lat && form.lng ? "" : [form.address, form.city, form.domicile_province].filter(Boolean).join(", ")}
+                  title="Permanent Address Map"
+                  className="w-full h-36"
+                />
+                <div className="flex items-center justify-between px-3.5 py-1.5 bg-slate-50 border-t border-slate-100 text-xs text-slate-500">
+                  <span>
+                    {form.lat && form.lng
+                      ? `✓ Pinned coordinates: ${parseFloat(form.lat).toFixed(4)}, ${parseFloat(form.lng).toFixed(4)}`
+                      : [form.city, form.domicile_province].filter(Boolean).join(", ") || "Location on map"}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setPickerOpen(true)}
+                    className="font-semibold text-orange-600 hover:text-orange-700"
+                  >
+                    Change pin
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Optional fields */}
@@ -269,11 +378,12 @@ export default function PersonalInfoSection({ profile, onProfileSaved, onEditCha
           <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-100">
             <UploadDropzone
               label="Profile Photo"
-              accept=".jpg,.jpeg,.png"
+              accept=".jpg,.jpeg,.png,.webp"
               docType="photo"
               required
+              uploadFn={avatarUploadFn}
               currentUrl={form.photo_url}
-              onUploaded={(url) => set("photo_url", url)}
+              onUploaded={(url) => handlePhotoUploaded(url)}
               onDelete={() => set("photo_url", "")}
             />
             <UploadDropzone
@@ -289,28 +399,69 @@ export default function PersonalInfoSection({ profile, onProfileSaved, onEditCha
         </div>
       ) : (
         /* Read-only view */
-        <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3 text-sm">
-          {[
-            ["Full Name",         profile?.full_name],
-            ["Father / Guardian", profile?.father_name],
-            ["Date of Birth",     profile?.dob ? new Date(profile.dob).toLocaleDateString("en-PK") : null],
-            ["Gender",            profile?.gender],
-            ["CNIC",              profile?.cnic],
-            ["Mobile",            profile?.mobile],
-            ["Nationality",       profile?.nationality],
-            ["Province",          profile?.domicile_province],
-            ["District",          profile?.domicile_district],
-            ["City",              profile?.city],
-            ["Address",           profile?.address],
-            ["Religion",          profile?.religion],
-            ["Blood Group",       profile?.blood_group],
-          ].map(([label, val]) => val ? (
-            <div key={label}>
-              <dt className="text-xs text-slate-400 font-medium">{label}</dt>
-              <dd className="text-slate-700 mt-0.5">{val}</dd>
+        <div className="space-y-4">
+          <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3 text-sm">
+            {[
+              ["Full Name",         profile?.full_name],
+              ["Father / Guardian", profile?.father_name],
+              ["Date of Birth",     profile?.dob ? new Date(profile.dob).toLocaleDateString("en-PK") : null],
+              ["Gender",            profile?.gender],
+              ["CNIC",              profile?.cnic],
+              ["Mobile",            profile?.mobile],
+              ["Nationality",       profile?.nationality],
+              ["Province",          profile?.domicile_province],
+              ["District",          profile?.domicile_district],
+              ["City",              profile?.city],
+              ["Address",           profile?.address],
+              ["Religion",          profile?.religion],
+              ["Blood Group",       profile?.blood_group],
+            ].map(([label, val]) => val ? (
+              <div key={label}>
+                <dt className="text-xs text-slate-400 font-medium">{label}</dt>
+                <dd className="text-slate-700 mt-0.5">{val}</dd>
+              </div>
+            ) : null)}
+          </dl>
+
+          {(profile?.address || profile?.city || profile?.lat) && (
+            <div className="pt-3 border-t border-slate-100">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">Address Location Map</span>
+                <a
+                  href={profile?.lat && profile?.lng
+                    ? `https://www.google.com/maps?q=${profile.lat},${profile.lng}`
+                    : `https://www.google.com/maps/search/${encodeURIComponent([profile?.address, profile?.city, "Pakistan"].filter(Boolean).join(" "))}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-xs font-medium text-orange-600 hover:text-orange-700 inline-flex items-center gap-1"
+                >
+                  View on Google Maps ↗
+                </a>
+              </div>
+              <div className="rounded-xl border border-slate-200 overflow-hidden shadow-xs">
+                <GoogleMapPreview
+                  lat={profile?.lat}
+                  lng={profile?.lng}
+                  query={profile?.lat && profile?.lng ? "" : [profile?.address, profile?.city, profile?.domicile_province].filter(Boolean).join(", ")}
+                  title="Student permanent location map"
+                  className="w-full h-40"
+                />
+              </div>
             </div>
-          ) : null)}
-        </dl>
+          )}
+        </div>
+      )}
+
+      {pickerOpen && (
+        <GoogleMapPicker
+          lat={form.lat}
+          lng={form.lng}
+          onConfirm={(la, ln) => {
+            setForm((f) => ({ ...f, lat: String(la), lng: String(ln) }));
+            setPickerOpen(false);
+          }}
+          onClose={() => setPickerOpen(false)}
+        />
       )}
     </SectionCard>
   );

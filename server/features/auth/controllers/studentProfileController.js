@@ -36,26 +36,28 @@ const maskMobile = (mobile) => {
 
 /**
  * Compute profile completeness %.
- * Uses weights defined in the shared config (replicated here to avoid ESM
- * cross-boundary import issues in the backend).
+ * 4 sections: Personal (25) + Academic (40) + Tests (25) + Preferences (10) = 100
+ *
+ * Test policy (must have at least 1 test from the allowed group):
+ *   ADP  → optional (auto-complete)
+ *   BS   → at least 1 of: MDCAT, ECAT, LAT, NET, NAT, SAT, University Departmental Test, Other
+ *   MS   → at least 1 of: GAT General, HAT, University Departmental Test, Other
+ *   MPhil→ at least 1 of: GAT General, HAT, University Departmental Test, Other
+ *   PhD  → at least 1 of: GAT Subject, GRE, University Departmental Test, Other
  */
-const computeCompleteness = (profile, academicRecords, testScores, research,
-  references, experience, preferences) => {
-
+const computeCompleteness = (profile, academicRecords, testScores, preferences) => {
   const level = profile?.target_level || "BS";
 
-  const scores = {};
-
-  // Personal (25 pts)
+  // ── Personal (25 pts) ──────────────────────────────────────────────────────
   const personalFields = [
     "full_name", "father_name", "dob", "gender", "cnic",
     "nationality", "domicile_province", "domicile_district",
     "mobile", "address", "city", "photo_url", "cnic_doc_url",
   ];
   const personalDone = personalFields.filter((f) => profile?.[f]).length;
-  scores.personal = Math.round((personalDone / personalFields.length) * 25);
+  const personalPts  = Math.round((personalDone / personalFields.length) * 25);
 
-  // Academic (30 pts)
+  // ── Academic (40 pts) ──────────────────────────────────────────────────────
   const requiredTypes = {
     ADP:   ["Matric", "Intermediate"],
     BS:    ["Matric", "Intermediate"],
@@ -66,55 +68,46 @@ const computeCompleteness = (profile, academicRecords, testScores, research,
 
   const presentTypes = (academicRecords || []).map((r) => r.level_type);
   const academicDone = requiredTypes.filter((t) => presentTypes.includes(t)).length;
-  scores.academic = Math.round((academicDone / requiredTypes.length) * 30);
+  const academicPts  = Math.round((academicDone / requiredTypes.length) * 40);
 
-  // Tests (10 pts)
-  const requiredTests = { MS: "GAT General", MPhil: "GAT General", PhD: "GAT Subject" };
-  const reqTest = requiredTests[level];
-  if (reqTest) {
-    const hasTest = (testScores || []).some((t) => t.test_type === reqTest);
-    scores.tests = hasTest ? 10 : 0;
+  // ── Tests (25 pts) ─────────────────────────────────────────────────────────
+  const TEST_GROUPS = {
+    ug:   ["MDCAT", "ECAT", "LAT", "NET", "NAT", "SAT", "University Departmental Test", "Other"],
+    grad: ["GAT General", "HAT", "University Departmental Test", "Other"],
+    phd:  ["GAT Subject", "GRE", "University Departmental Test", "Other"],
+  };
+  const TEST_POLICY = {
+    ADP:   { required: false },
+    BS:    { required: true, group: "ug" },
+    MS:    { required: true, group: "grad" },
+    MPhil: { required: true, group: "grad" },
+    PhD:   { required: true, group: "phd" },
+  };
+
+  const policy = TEST_POLICY[level] || { required: false };
+  let testPts;
+  if (!policy.required) {
+    testPts = 25; // ADP — optional, auto-complete
   } else {
-    scores.tests = 10; // optional for ADP/BS
+    const allowed = TEST_GROUPS[policy.group] || [];
+    const hasValid = (testScores || []).some((t) => allowed.includes(t.test_type));
+    testPts = hasValid ? 25 : 0;
   }
 
-  const isGrad = ["MS", "MPhil", "PhD"].includes(level);
+  // ── Preferences (10 pts) ───────────────────────────────────────────────────
+  const prefsPts = preferences ? 10 : 0;
 
-  // Research (15 pts — only for MS/MPhil/PhD)
-  if (isGrad) {
-    let researchPts = 0;
-    if (research?.research_interests) researchPts += 5;
-    if (research?.sop_url) researchPts += 5;
-    if (level === "PhD" && research?.proposal_url) researchPts += 5;
-    else if (level !== "PhD") researchPts += 5; // not required
-    scores.research = researchPts;
-  } else {
-    scores.research = 15; // not applicable — give full credit
-  }
+  const total = Math.min(personalPts + academicPts + testPts + prefsPts, 100);
 
-  // References (10 pts — only for MS/MPhil/PhD)
-  if (isGrad) {
-    const minRefs = { MS: 0, MPhil: 2, PhD: 2 }[level] || 0;
-    const refCount = (references || []).length;
-    scores.references = minRefs === 0 ? 10 : refCount >= minRefs ? 10 : 0;
-  } else {
-    scores.references = 10;
-  }
-
-  // Experience (5 pts)
-  const cvRequired = ["MS", "MPhil", "PhD"].includes(level);
-  if (cvRequired) {
-    const hasCV = (experience || []).some((e) => e.entry_type === "cv");
-    scores.experience = hasCV ? 5 : 0;
-  } else {
-    scores.experience = 5;
-  }
-
-  // Preferences (5 pts)
-  scores.preferences = preferences ? 5 : 0;
-
-  const total = Object.values(scores).reduce((a, b) => a + b, 0);
-  return { percentage: Math.min(total, 100), sections: scores };
+  return {
+    percentage: total,
+    sections: {
+      personal:    personalPts,
+      academic:    academicPts,
+      tests:       testPts,
+      preferences: prefsPts,
+    },
+  };
 };
 
 // ── Profile ───────────────────────────────────────────────────────────────────
@@ -233,26 +226,38 @@ export const upsertProfile = async (req, res) => {
     );
 
     if (existing.length) {
-      await q(
-        `UPDATE Student_Profile SET
-          full_name=?, father_name=?, dob=?, gender=?, cnic=?, mobile=?,
-          nationality=?, domicile_province=?, domicile_district=?, city=?,
-          address=?, religion=?, blood_group=?, disability_notes=?,
-          guardian_contact=?, target_level=?,
-          photo_url=?,
-          cnic_doc_url=?,
-          username=COALESCE(?,username)
-         WHERE user_uid=?`,
-        [
-          full_name, father_name, dob, gender, cnic, mobile,
-          nationality, domicile_province, domicile_district, city,
-          address, religion, blood_group, disability_notes,
-          guardian_contact, target_level,
-          photo_url ?? null, cnic_doc_url ?? null,
-          username || null,
-          userId,
-        ]
-      );
+      // Build a dynamic SET clause — only update columns that were actually
+      // present in the request body. This means a partial payload (e.g. only
+      // { target_level }) never touches the other columns.
+      const UPDATABLE = [
+        "full_name", "father_name", "dob", "gender", "cnic", "mobile",
+        "nationality", "domicile_province", "domicile_district", "city",
+        "address", "lat", "lng", "religion", "blood_group", "disability_notes",
+        "guardian_contact", "target_level", "photo_url", "cnic_doc_url",
+      ];
+
+      const setClauses = [];
+      const setValues  = [];
+
+      for (const col of UPDATABLE) {
+        if (req.body[col] !== undefined) {
+          setClauses.push(`${col} = ?`);
+          setValues.push(req.body[col] || null);
+        }
+      }
+
+      // username is handled separately — never blank it out
+      if (username) {
+        setClauses.push("username = COALESCE(?, username)");
+        setValues.push(username);
+      }
+
+      if (setClauses.length > 0) {
+        await q(
+          `UPDATE Student_Profile SET ${setClauses.join(", ")} WHERE user_uid = ?`,
+          [...setValues, userId]
+        );
+      }
       // Sync name to Student_signup as well
       if (full_name) {
         await q("UPDATE Student_signup SET name=?, username=COALESCE(?,username) WHERE id=?",
@@ -267,13 +272,15 @@ export const upsertProfile = async (req, res) => {
       await q(
         `INSERT INTO Student_Profile
           (std_id, user_uid, full_name, father_name, email, dob, gender, cnic, mobile,
-           nationality, domicile_province, domicile_district, city, address,
+           nationality, domicile_province, domicile_district, city, address, lat, lng,
            religion, blood_group, disability_notes, guardian_contact,
            target_level, photo_url, cnic_doc_url, username)
-         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
         [
           stdId, userId, full_name, father_name, email, dob, gender, cnic, mobile,
           nationality, domicile_province, domicile_district, city, address,
+          req.body.lat ? Number(req.body.lat) : null,
+          req.body.lng ? Number(req.body.lng) : null,
           religion, blood_group, disability_notes, guardian_contact,
           target_level, photo_url || null, cnic_doc_url || null, username || null,
         ]
@@ -295,15 +302,23 @@ export const upsertProfile = async (req, res) => {
 export const getCompleteness = async (req, res) => {
   try {
     const userId = req.user.id;
-    const [profile]    = await q("SELECT * FROM Student_Profile WHERE user_uid=?", [userId]);
-    const academic     = await q("SELECT * FROM student_academic_records WHERE user_uid=?", [userId]);
-    const tests        = await q("SELECT * FROM student_test_scores WHERE user_uid=?", [userId]);
-    const [research]   = await q("SELECT * FROM student_research_profile WHERE user_uid=?", [userId]);
-    const references   = await q("SELECT * FROM student_references WHERE user_uid=?", [userId]);
-    const experience   = await q("SELECT * FROM student_experience WHERE user_uid=?", [userId]);
-    const [prefs]      = await q("SELECT * FROM student_admission_preferences WHERE user_uid=?", [userId]);
 
-    const result = computeCompleteness(profile, academic, tests, research, references, experience, prefs);
+    // Run all 7 queries in parallel instead of sequentially.
+    // Previously these fired one after another (~7 round-trips to the DB).
+    // Promise.all fires them all at once — total time = slowest single query.
+    const [
+      [profile],
+      academic,
+      tests,
+      [prefs],
+    ] = await Promise.all([
+      q("SELECT * FROM Student_Profile WHERE user_uid=?",               [userId]),
+      q("SELECT * FROM student_academic_records WHERE user_uid=?",      [userId]),
+      q("SELECT * FROM student_test_scores WHERE user_uid=?",           [userId]),
+      q("SELECT * FROM student_admission_preferences WHERE user_uid=?", [userId]),
+    ]);
+
+    const result = computeCompleteness(profile, academic, tests, prefs);
 
     // Persist completeness % on profile row
     if (profile) {

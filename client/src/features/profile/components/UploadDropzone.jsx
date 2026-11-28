@@ -4,13 +4,18 @@
  * - When file uploaded: shows file row only; drop zone collapses to a small "Replace" link
  * - View uses authenticated fetch to open file in new tab as a blob URL
  * - Date inputs: styled via CSS class (see DateInput export below)
+ *
+ * Props:
+ *   uploadFn  — optional async (file, docType, onProgress) => { ok, data }
+ *               Override to use a different upload endpoint (e.g. uploadAvatar).
+ *               Defaults to uploadStudentFile.
  */
 import { useState, useRef } from "react";
 import { uploadStudentFile } from "../api/studentProfile";
 import { API } from "../../../shared/api/client";
 
-const ALLOWED_TYPES = ["application/pdf", "image/jpeg", "image/jpg", "image/png"];
-const ALLOWED_EXT   = /\.(pdf|jpg|jpeg|png)$/i;
+const ALLOWED_TYPES = ["application/pdf", "image/jpeg", "image/jpg", "image/png", "image/webp"];
+const ALLOWED_EXT   = /\.(pdf|jpg|jpeg|png|webp)$/i;
 const BASE = API;
 
 /** Fetch a private file with JWT and open it in a new tab as a blob URL */
@@ -42,6 +47,7 @@ export default function UploadDropzone({
   onDelete,
   disabled = false,
   required = false,
+  uploadFn,           // optional override — defaults to uploadStudentFile
 }) {
   const inputRef              = useRef(null);
   const [progress, setProgress] = useState(null);
@@ -67,7 +73,8 @@ export default function UploadDropzone({
     const err = validate(file);
     if (err) { setError(err); return; }
     setProgress(0);
-    const { ok, data } = await uploadStudentFile(file, docType, setProgress);
+    const doUpload = uploadFn ?? uploadStudentFile;
+    const { ok, data } = await doUpload(file, docType, setProgress);
     setProgress(null);
     if (!ok) { setError(data?.message || "Upload failed — please try again"); return; }
     onUploaded?.(data.url, data.filename);

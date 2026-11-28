@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { MapPin, Navigation, X, Check } from "lucide-react";
-import MapPicker from "./MapPicker";
 
 const GOOGLE_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY || "";
 const PK_CENTER = { lat: 30.3753, lng: 69.3451 };
@@ -163,14 +162,26 @@ function GooglePicker({ lat, lng, autoLocate = false, onConfirm, onClose }) {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (failed) {
-    return (
-      <MapPicker
-        lat={inputLat}
-        lng={inputLng}
-        autoLocate={autoLocate}
-        onConfirm={onConfirm}
-        onClose={onClose}
-      />
+    return createPortal(
+      <div
+        className="fixed inset-0 z-[9999] flex items-center justify-center p-4"
+        style={{ background: "rgba(15,23,42,0.55)" }}
+        onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}
+      >
+        <div className="relative flex w-full max-w-sm flex-col items-center gap-4 overflow-hidden rounded-2xl bg-white p-8 shadow-2xl">
+          <MapPin size={32} className="text-gray-300" />
+          <p className="text-sm font-semibold text-gray-700">Could not load Google Maps</p>
+          <p className="text-xs text-gray-400 text-center">Check your internet connection or API key and try again.</p>
+          <button
+            type="button"
+            onClick={onClose}
+            className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-gray-200 px-4 py-2 text-sm font-semibold text-gray-600 hover:bg-gray-50"
+          >
+            <X size={14} /> Close
+          </button>
+        </div>
+      </div>,
+      document.body
     );
   }
 
@@ -207,13 +218,15 @@ function GooglePicker({ lat, lng, autoLocate = false, onConfirm, onClose }) {
       }}
     >
       <div
-        className="relative flex w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"
-        style={{ maxHeight: "90vh" }}
+        className="relative flex w-full max-w-2xl flex-col rounded-2xl bg-white shadow-2xl overflow-hidden max-h-[92vh] my-auto"
       >
-        <div className="flex items-center justify-between border-b border-gray-100 px-5 py-4">
+        <div className="flex items-center justify-between border-b border-gray-100 px-5 py-3.5 shrink-0 bg-white">
           <div className="flex items-center gap-2">
-            <MapPin size={18} className="text-orange-500" />
-            <h2 className="text-sm font-bold text-gray-800">Pick Location on Google Maps</h2>
+            <MapPin size={18} className="text-orange-500 shrink-0" />
+            <div>
+              <h2 className="text-sm font-bold text-gray-800">Pick Location on Google Maps</h2>
+              <p className="text-[11px] text-gray-400 hidden sm:block">Click or drag pin to select coordinates</p>
+            </div>
           </div>
           <button
             type="button"
@@ -225,62 +238,69 @@ function GooglePicker({ lat, lng, autoLocate = false, onConfirm, onClose }) {
           </button>
         </div>
 
-        <div ref={mapNodeRef} className="flex-1" style={{ minHeight: "360px" }} />
+        <div ref={mapNodeRef} className="flex-1 w-full" style={{ minHeight: "260px", height: "45vh", maxHeight: "420px" }} />
 
-        <div className="space-y-3 border-t border-gray-100 px-5 py-4">
-          {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-500">{error}</p>}
+        <div className="shrink-0 space-y-2.5 border-t border-gray-100 px-5 py-3.5 bg-gray-50/70">
+          {error && <p className="rounded-lg bg-red-50 px-3 py-1.5 text-xs text-red-500">{error}</p>}
 
-          <div className="flex flex-wrap items-end gap-3">
-            <div>
-              <label className="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-gray-400">
-                Latitude
-              </label>
-              <input
-                type="number"
-                step="any"
-                value={inputLat}
-                onChange={(event) => handleManualChange(event.target.value, inputLng)}
-                placeholder="e.g. 33.7215"
-                className="w-36 rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-700 focus:border-orange-400 focus:outline-none focus:ring-2 focus:ring-orange-300"
-              />
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div className="flex items-center gap-1.5">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-gray-500">Lat:</span>
+                <input
+                  type="number"
+                  step="any"
+                  value={inputLat}
+                  onChange={(event) => handleManualChange(event.target.value, inputLng)}
+                  placeholder="Latitude"
+                  className="w-28 sm:w-32 rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-xs text-gray-700 focus:border-orange-400 focus:outline-none focus:ring-1 focus:ring-orange-300"
+                />
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-gray-500">Lng:</span>
+                <input
+                  type="number"
+                  step="any"
+                  value={inputLng}
+                  onChange={(event) => handleManualChange(inputLat, event.target.value)}
+                  placeholder="Longitude"
+                  className="w-28 sm:w-32 rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-xs text-gray-700 focus:border-orange-400 focus:outline-none focus:ring-1 focus:ring-orange-300"
+                />
+              </div>
+
+              <button
+                type="button"
+                onClick={locateWithGps}
+                disabled={locating}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 transition-colors hover:border-orange-300 hover:text-orange-600 disabled:opacity-50"
+              >
+                <Navigation size={13} className={locating ? "animate-spin" : ""} />
+                {locating ? "Detecting…" : "My Location"}
+              </button>
             </div>
 
-            <div>
-              <label className="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-gray-400">
-                Longitude
-              </label>
-              <input
-                type="number"
-                step="any"
-                value={inputLng}
-                onChange={(event) => handleManualChange(inputLat, event.target.value)}
-                placeholder="e.g. 73.0431"
-                className="w-36 rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-700 focus:border-orange-400 focus:outline-none focus:ring-2 focus:ring-orange-300"
-              />
+            <div className="flex items-center gap-2 ml-auto">
+              <button
+                type="button"
+                onClick={onClose}
+                className="rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-medium text-gray-600 hover:bg-gray-100"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirm}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-orange-500 px-4 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-orange-600 transition-colors"
+              >
+                <Check size={14} />
+                Confirm Location
+              </button>
             </div>
-
-            <button
-              type="button"
-              onClick={locateWithGps}
-              disabled={locating}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 px-3.5 py-2 text-sm font-semibold text-gray-600 transition-colors hover:border-orange-300 hover:text-orange-500 disabled:opacity-50"
-            >
-              <Navigation size={14} className={locating ? "animate-spin" : ""} />
-              {locating ? "Detecting…" : "My Location"}
-            </button>
-
-            <button
-              type="button"
-              onClick={handleConfirm}
-              className="ml-auto inline-flex items-center gap-1.5 rounded-lg bg-orange-500 px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-orange-600"
-            >
-              <Check size={14} />
-              Confirm Location
-            </button>
           </div>
 
           <p className="text-[11px] text-gray-400">
-            Click the map to drop a pin, drag it to adjust, or type coordinates directly.
+            Click the map to drop a pin, drag it to adjust, or type coordinates directly. Click Confirm to apply.
           </p>
         </div>
       </div>
@@ -290,14 +310,5 @@ function GooglePicker({ lat, lng, autoLocate = false, onConfirm, onClose }) {
 }
 
 export default function GoogleMapPicker(props) {
-  if (GOOGLE_KEY) return <GooglePicker {...props} />;
-  return (
-    <MapPicker
-      lat={props.lat}
-      lng={props.lng}
-      autoLocate={props.autoLocate}
-      onConfirm={props.onConfirm}
-      onClose={props.onClose}
-    />
-  );
+  return <GooglePicker {...props} />;
 }

@@ -19,6 +19,7 @@ import {
   getHostelCompletion,
   getPublicHostels,
   getPublicHostelById,
+  getNearbyCampuses,
 } from "./controllers/hostelController.js";
 import hostelRegistrationUpload from "./middleware/hostelRegistrationUpload.js";
 
@@ -36,6 +37,7 @@ router.use(verifyToken, authorizeRoles("hostel", "campus_hostel"));
 router.post("/register", hostelRegistrationUpload, registerHostel);
 router.get("/mine", getMyHostels);
 router.get("/:id/completion", getHostelCompletion);
+router.get("/:id/nearby-campuses", getNearbyCampuses);
 router.post("/:id/resubmit", resubmitHostelRegistration);
 router.post("/", createHostel);
 router.get("/:id", getMyHostelById);

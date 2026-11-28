@@ -13,6 +13,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { compareCampuses, CAMPUS_DEFAULT_IMAGE } from "../api/campus";
+import GoogleMapPicker from "../../../shared/components/GoogleMapPicker";
 import { API, fileUrl } from "../../../shared/api/client";
 
 const ORS_API_KEY = import.meta.env.VITE_ORS_API_KEY;
@@ -209,90 +210,7 @@ function CompareGrid({ rows, campuses }) {
   );
 }
 
-function MapPickerModal({ onConfirm, onClose }) {
-  const mapRef    = useRef(null);
-  const leafletRef = useRef(null);
-  const markerRef  = useRef(null);
-  const [picked, setPicked] = useState(null);
 
-  useEffect(() => {
-
-    import("leaflet").then((L) => {
-      if (mapRef.current && !leafletRef.current) {
-
-        delete L.Icon.Default.prototype._getIconUrl;
-        L.Icon.Default.mergeOptions({
-          iconRetinaUrl: "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-icon-2x.png",
-          iconUrl:       "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-icon.png",
-          shadowUrl:     "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-shadow.png",
-        });
-
-        const map = L.map(mapRef.current, { center: [30.3753, 69.3451], zoom: 5 });
-        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-          attribution: "© OpenStreetMap contributors",
-        }).addTo(map);
-
-        map.on("click", (e) => {
-          const { lat, lng } = e.latlng;
-          if (markerRef.current) markerRef.current.setLatLng([lat, lng]);
-          else markerRef.current = L.marker([lat, lng]).addTo(map);
-          setPicked({ lat, lng });
-        });
-
-        leafletRef.current = map;
-      }
-    });
-
-    return () => {
-      if (leafletRef.current) { leafletRef.current.remove(); leafletRef.current = null; }
-    };
-  }, []);
-
-  return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
-      style={{ background: "rgba(15,23,42,0.55)" }}
-      onClick={onClose}
-    >
-      <div
-        className="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden flex flex-col"
-        style={{ maxHeight: "90vh" }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
-          <div>
-            <p className="text-sm font-bold text-gray-800">Pin your location</p>
-            <p className="text-xs text-gray-400 mt-0.5">Click anywhere on the map to drop a pin</p>
-          </div>
-          <button type="button" onClick={onClose} className="w-8 h-8 rounded-full flex items-center justify-center text-gray-400 hover:bg-gray-100 transition-colors" aria-label="Close">
-            <X size={16} />
-          </button>
-        </div>
-
-        <style>{`@import url('https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css');`}</style>
-        <div ref={mapRef} style={{ height: 380, width: "100%" }} />
-
-        <div className="px-5 py-3 border-t border-gray-100 flex items-center justify-between gap-3">
-          {picked ? (
-            <span className="text-xs text-gray-500">
-              <span className="font-semibold text-gray-800">{picked.lat.toFixed(5)}, {picked.lng.toFixed(5)}</span>
-            </span>
-          ) : (
-            <span className="text-xs text-gray-400">No pin dropped yet</span>
-          )}
-          <button
-            type="button"
-            disabled={!picked}
-            onClick={() => { onConfirm(picked); onClose(); }}
-            className="px-4 py-2 text-xs font-bold rounded-xl bg-orange-500 text-white hover:bg-orange-600 transition-colors disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed"
-          >
-            Use this location
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
 
 function HeaderCards({ campuses, onRemove, onAddCampus }) {
   return (
@@ -309,7 +227,7 @@ function HeaderCards({ campuses, onRemove, onAddCampus }) {
         return (
           <article key={c.id} className={`rounded-2xl border-2 overflow-hidden ${COL_BG[i]} ${COL_BORDER[i]} relative`}>
             <div className="relative h-36 overflow-hidden">
-              <img src={img} alt={c.name} className="absolute inset-0 w-full h-full object-cover" />
+              <img src={img} alt={c.name} loading="lazy" className="absolute inset-0 w-full h-full object-cover" />
               <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
               <div className={`absolute top-3 left-3 w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold text-white ${COL_DOT[i]}`}>
                 {i + 1}
@@ -334,7 +252,7 @@ function HeaderCards({ campuses, onRemove, onAddCampus }) {
             <div className="p-4 space-y-2">
               <div className="flex items-center gap-2">
                 {c.logo_url && (
-                  <img src={mediaUrl(c.logo_url)} alt="" className="w-6 h-6 rounded-full object-contain border border-white shadow-sm flex-shrink-0" />
+                  <img src={mediaUrl(c.logo_url)} alt="" loading="lazy" className="w-6 h-6 rounded-full object-contain border border-white shadow-sm flex-shrink-0" />
                 )}
                 <p className="text-[11px] font-semibold text-gray-500 truncate">{c.university_name || "—"}</p>
               </div>
@@ -1160,6 +1078,74 @@ function scoreCampuses(campuses, priorityKey, userCoords, selectedProgram) {
   }
 }
 
+// ---------------------------------------------------------------------------
+// FilterContextBanner
+// Shows the active filters carried from the homepage so the user can see
+// what context they were comparing in. A "Back to results" link re-applies
+// them. Pure display — no filtering logic runs here.
+// ---------------------------------------------------------------------------
+function FilterContextBanner({ filters, selectedPrograms = [], searchValues = {}, onBack }) {
+  const chips = [];
+
+  // Search bar values
+  if (searchValues.program)    chips.push({ label: `Program: ${searchValues.program}`,    color: "bg-orange-100 text-orange-700" });
+  if (searchValues.city)       chips.push({ label: `City: ${searchValues.city}`,           color: "bg-blue-100 text-blue-700" });
+  if (searchValues.university) chips.push({ label: `University: ${searchValues.university}`, color: "bg-purple-100 text-purple-700" });
+
+  // Toolbar program picker
+  for (const p of selectedPrograms) {
+    const label = p.label || p;
+    chips.push({ label: `Program: ${label}`, color: "bg-orange-100 text-orange-800 font-semibold" });
+  }
+
+  if (filters) {
+    if (filters.level)                              chips.push({ label: `Level: ${filters.level}`,           color: "bg-sky-100 text-sky-700" });
+    if (filters.provinces?.length)                  chips.push({ label: filters.provinces.join(", "),         color: "bg-teal-100 text-teal-700" });
+    if (filters.universityType?.length)             chips.push({ label: filters.universityType.join(" / "),   color: "bg-violet-100 text-violet-700" });
+    if (filters.admissionStatus && filters.admissionStatus !== "any")
+                                                    chips.push({ label: `Admission: ${filters.admissionStatus.replace("_", " ")}`, color: "bg-green-100 text-green-700" });
+    if (filters.genderPolicy && filters.genderPolicy !== "any")
+                                                    chips.push({ label: `Gender: ${filters.genderPolicy}`,   color: "bg-pink-100 text-pink-700" });
+    if (filters.shifts?.length)                     chips.push({ label: `Shifts: ${filters.shifts.join(", ")}`, color: "bg-yellow-100 text-yellow-700" });
+    if (filters.minMarks && filters.minMarks > 40)  chips.push({ label: `Min marks: ${filters.minMarks}%`,   color: "bg-lime-100 text-lime-700" });
+    if (filters.minFee || filters.maxFee) {
+      const feeLabel = [
+        filters.minFee ? `From PKR ${Number(filters.minFee).toLocaleString()}` : "",
+        filters.maxFee ? `To PKR ${Number(filters.maxFee).toLocaleString()}`   : "",
+      ].filter(Boolean).join(" – ");
+      chips.push({ label: `Fee: ${feeLabel}`, color: "bg-amber-100 text-amber-700" });
+    }
+    if (filters.entryTests?.length)                 chips.push({ label: `Entry test: ${filters.entryTests.join(", ")}`, color: "bg-rose-100 text-rose-700" });
+    if (filters.hostel && filters.hostel !== "any") chips.push({ label: `Hostel: ${filters.hostel}`,         color: "bg-cyan-100 text-cyan-700" });
+    if (filters.scholarshipAvailable)               chips.push({ label: "Scholarship available",             color: "bg-emerald-100 text-emerald-700" });
+  }
+
+  if (!chips.length) return null;
+
+  return (
+    <div className="rounded-xl border border-orange-200 bg-orange-50 px-4 py-3 flex flex-wrap items-center gap-2">
+      <span className="text-xs font-semibold text-orange-600 uppercase tracking-wide shrink-0 mr-1">
+        Filtered by:
+      </span>
+      {chips.map((chip, i) => (
+        <span
+          key={i}
+          className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${chip.color}`}
+        >
+          {chip.label}
+        </span>
+      ))}
+      <button
+        type="button"
+        onClick={onBack}
+        className="ml-auto shrink-0 text-xs font-semibold text-orange-600 hover:text-orange-700 underline underline-offset-2 transition-colors"
+      >
+        ← Back to filtered results
+      </button>
+    </div>
+  );
+}
+
 function PriorityPicker({ campuses, userCoords, selectedProgram }) {
   const [selected, setSelected] = useState([]);
   const [result,   setResult]   = useState(null);
@@ -1385,17 +1371,26 @@ function BestMatchResult({ result, campuses }) {
 export default function CompareCampusesPage() {
   const location = useLocation();
   const navigate  = useNavigate();
-  const { selectedIds = [] } = location.state || {};
+  const {
+    selectedIds      = [],
+    filters          = null,
+    selectedPrograms = [],
+    searchValues     = {},
+  } = location.state || {};
 
-  const [campuses,      setCampuses]      = useState([]);
-  const [loading,       setLoading]       = useState(true);
-  const [error,         setError]         = useState(null);
-  const [userCoords,    setUserCoords]    = useState(null);
-  const [locationError, setLocationError] = useState(null);
-  const [selectedProgram, setSelectedProgram] = useState(null);
-  const [showMapPicker,   setShowMapPicker]   = useState(false);
+  const [campuses,         setCampuses]         = useState([]);
+  const [loading,          setLoading]          = useState(true);
+  const [error,            setError]            = useState(null);
+  const [userCoords,       setUserCoords]       = useState(null);
+  const [locationError,    setLocationError]    = useState(null);
+  const [selectedProgram,  setSelectedProgram]  = useState(null);
+  const [showMapPicker,    setShowMapPicker]    = useState(false);
   const [showCampusPicker, setShowCampusPicker] = useState(false);
-  const [addingCampusId, setAddingCampusId] = useState(null);
+  const [addingCampusId,   setAddingCampusId]   = useState(null);
+
+  // Once campus data loads, auto-select the first program the user had
+  // chosen on the homepage so Fee & Programs section is pre-populated.
+  const didAutoSelect = useRef(false);
 
   useEffect(() => {
     if (!selectedIds.length) { setError("No campuses selected."); setLoading(false); return; }
@@ -1404,6 +1399,48 @@ export default function CompareCampusesPage() {
       .catch((e) => setError(e.message || "Failed to load."))
       .finally(() => setLoading(false));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Auto-select the first homepage program filter once campuses are loaded
+  useEffect(() => {
+    if (didAutoSelect.current || !campuses.length || selectedProgram) return;
+    if (!selectedPrograms.length) return;
+
+    // selectedPrograms is [{label, degree_type, level, category}, ...]
+    // Find the first one that actually exists in the loaded campus data
+    const allDisplayNames = new Set();
+    for (const c of campuses) {
+      for (const p of c.programs || []) {
+        allDisplayNames.add(programDisplayName(p));
+      }
+    }
+
+    for (const sel of selectedPrograms) {
+      const label = sel.label || sel;
+      // Try exact match first
+      if (allDisplayNames.has(label)) {
+        setSelectedProgram(label);
+        didAutoSelect.current = true;
+        return;
+      }
+      // Try case-insensitive match
+      const lower = label.toLowerCase();
+      for (const name of allDisplayNames) {
+        if (name.toLowerCase() === lower) {
+          setSelectedProgram(name);
+          didAutoSelect.current = true;
+          return;
+        }
+      }
+      // Try partial match (label contains name or name contains label)
+      for (const name of allDisplayNames) {
+        if (name.toLowerCase().includes(lower) || lower.includes(name.toLowerCase())) {
+          setSelectedProgram(name);
+          didAutoSelect.current = true;
+          return;
+        }
+      }
+    }
+  }, [campuses, selectedPrograms, selectedProgram]);
 
   const requestLocation = () => {
     if (!("geolocation" in navigator)) { setLocationError("Browser does not support geolocation."); return; }
@@ -1501,8 +1538,8 @@ export default function CompareCampusesPage() {
     <div className="min-h-screen bg-gray-50">
 
       {showMapPicker && (
-        <MapPickerModal
-          onConfirm={(coords) => { setUserCoords(coords); setLocationError(null); }}
+        <GoogleMapPicker
+          onConfirm={(la, ln) => { setUserCoords({ lat: parseFloat(la), lng: parseFloat(ln) }); setLocationError(null); }}
           onClose={() => setShowMapPicker(false)}
         />
       )}
@@ -1538,6 +1575,16 @@ export default function CompareCampusesPage() {
       </div> */}
 
       <main className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+
+        {/* ── Active filter context banner ── */}
+        {(filters || selectedPrograms?.length > 0 || searchValues?.city || searchValues?.program) && (
+          <FilterContextBanner
+            filters={filters}
+            selectedPrograms={selectedPrograms}
+            searchValues={searchValues}
+            onBack={() => navigate(-1)}
+          />
+        )}
 
         {/* ── Sticky campus identity bar (Change 8) ── */}
         <div className="sticky top-16 z-20 -mx-4 sm:-mx-6 lg:-mx-8 px-4 sm:px-6 lg:px-8">

@@ -34,7 +34,8 @@ export default function SectionCard({
   hidden = false,
   onEditChange,   // (isEditing: bool) => void  — notifies parent when edit mode changes
 }) {
-  if (hidden) return null;
+  // Do NOT return null when hidden — that unmounts the component and loses all local state.
+  // Instead render into the DOM but hide with CSS so React keeps the tree alive.
 
   // Notify parent whenever this card's edit mode changes
   // eslint-disable-next-line react-hooks/rules-of-hooks
@@ -50,6 +51,7 @@ export default function SectionCard({
     <section
       id={id}
       className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden scroll-mt-24"
+      style={hidden ? { display: "none" } : undefined}
     >
       {/* Header */}
       <div className="flex items-start justify-between gap-4 px-6 py-4 border-b border-slate-100">

@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
-import { FiArrowUp } from "react-icons/fi";
-import heroVideo from "../../../assets/video3.mp4";
+import { ArrowUp } from "lucide-react";
+import heroVideo from "/video3.mp4";
 import SearchBar from "../../../shared/components/SearchBar";
 import StatsSection from "../components/StatsSection";
 import Features from "../components/Features";
@@ -104,7 +104,7 @@ export default function LandingPage() {
           aria-label="Scroll to top"
           className="fixed bottom-6 right-6 z-40 p-3.5 rounded-full bg-orange-500 hover:bg-orange-600 text-white shadow-xl shadow-orange-500/30 transition-all duration-300 hover:scale-110 active:scale-95"
         >
-          <FiArrowUp className="w-5 h-5" />
+          <ArrowUp className="w-5 h-5" />
         </button>
       )}
 

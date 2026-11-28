@@ -102,17 +102,17 @@ function ReadinessCard({ data }) {
   );
 }
 
-function CampusVisibility({ data }) {
+function CampusVisibility({ data, onNavigate }) {
   const { radiusKm = 5, hasLocation, approved, campuses = [] } = data;
 
   return (
     <section className={`${card} p-4 sm:p-6`}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <h2 className="font-semibold">Campus visibility</h2>
+          <h2 className="font-semibold">Nearby universities</h2>
           <p className="mt-1 text-sm text-slate-500">
-            Your map pin decides this automatically. Campuses whose Hostels tab
-            shows this hostel appear below.
+            Campuses within {radiusKm} km of your hostel. These campuses show
+            your hostel on their Hostels tab once you are approved.
           </p>
         </div>
         <span className="shrink-0 rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600">
@@ -121,10 +121,17 @@ function CampusVisibility({ data }) {
       </div>
 
       {!hasLocation ? (
-        <p className="mt-4 rounded-xl bg-amber-50 p-4 text-sm text-amber-800">
-          Add your map pin in Hostel Profile to see which campuses will show
-          this hostel.
-        </p>
+        <div className="mt-4 rounded-xl bg-amber-50 p-4 text-sm text-amber-800">
+          Add your map pin in{' '}
+          <button
+            type="button"
+            onClick={() => onNavigate?.('profile')}
+            className="font-semibold underline hover:text-amber-900"
+          >
+            Hostel Profile
+          </button>{' '}
+          to see which campuses will show this hostel.
+        </div>
       ) : campuses.length === 0 ? (
         <p className="mt-4 rounded-xl bg-slate-50 p-4 text-sm text-slate-600">
           No campus is within {radiusKm} km of your map pin yet.
@@ -204,6 +211,10 @@ export default function OverviewSection({ data, onNavigate, campusVisibility }) 
   return (
     <div className="space-y-8">
 
+      {!isCampus && campusVisibility && (
+        <CampusVisibility data={campusVisibility} onNavigate={onNavigate} />
+      )}
+
       <div className={`flex flex-wrap items-center gap-4 rounded-2xl border p-4 sm:p-5 ${s.banner}`}>
         <div className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${s.iconBox}`}>
           <StatusIcon size={20} />
@@ -275,10 +286,6 @@ export default function OverviewSection({ data, onNavigate, campusVisibility }) 
           <ReadinessCard data={data} />
         </div>
       </section>
-
-      {!isCampus && campusVisibility && (
-        <CampusVisibility data={campusVisibility} />
-      )}
 
       <section className="grid gap-4 lg:grid-cols-[1fr_320px]">
         <div className={`${card} p-4 sm:p-6`}>

@@ -1,9 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import { MapPin, Navigation } from "lucide-react";
 import { toast } from "react-toastify";
 import { API, authHeaders } from "../../../shared/api/client";
 import CampusRegShell from "../../campusRegistration/components/CampusRegShell";
 import UploadTile from "../../campusRegistration/components/UploadTile";
+import GoogleMapPicker from "../../../shared/components/GoogleMapPicker";
+import GoogleMapPreview from "../../../shared/components/GoogleMapPreview";
 
 const DOCUMENT_TYPES = ["application/pdf", "image/jpeg", "image/png"];
 const DOCUMENT_ACCEPT = ".pdf,.jpg,.jpeg,.png";
@@ -49,9 +52,10 @@ export default function HostelRegistrationPage() {
     ownership_proof: null,
   });
   const [submitting, setSubmitting] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
 
   useEffect(() => {
-    if (!user || user.role !== role || !["hostel", "campus_hostel"].includes(role)) {
+    if (!user || !["hostel", "campus_hostel"].includes(user.role) || !["hostel", "campus_hostel"].includes(role)) {
       navigate("/login", { replace: true });
       return;
     }
@@ -141,7 +145,23 @@ export default function HostelRegistrationPage() {
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.message || "Hostel registration failed.");
 
-      toast.success("Hostel registration submitted for review.");
+      // If the owner already has an approved hostel, go back to the dashboard
+      // and let it show the pending-approval notice. Otherwise go to the status page.
+      try {
+        const mineRes = await fetch(`${API}/api/hostels/mine`, { headers: authHeaders() });
+        const mineData = await mineRes.json().catch(() => ({}));
+        const existing = Array.isArray(mineData.hostels) ? mineData.hostels : [];
+        const hasOtherApproved = existing.some(
+          (h) => h.id !== data.hostelId && h.status === "approved"
+        );
+        if (hasOtherApproved) {
+          navigate("/hostel/dashboard", {
+            replace: true,
+            state: { newHostelName: form.name.trim() },
+          });
+          return;
+        }
+      } catch { /* fall through to status page */ }
       navigate("/hostel/registration-status", { replace: true, state: { hostelId: data.hostelId } });
     } catch (error) {
       toast.error(error.message || "Could not submit hostel registration.");
@@ -228,14 +248,79 @@ export default function HostelRegistrationPage() {
         </Section>
 
         <Section title="Hostel location">
-          <div className="space-y-2">
-            <label className={labelClass} htmlFor="gps">GPS coordinates (latitude, longitude)</label>
-            <input id="gps" name="gps" value={form.gps} onChange={setField} className={inputClass} placeholder="31.5204, 74.3587" required />
-            <button type="button" onClick={useCurrentLocation} className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
-              Use current location
-            </button>
-            <p className="text-xs text-slate-500">You can enter coordinates manually or allow the browser to share this device's location.</p>
-          </div>
+          {(() => {
+            const rawParts = form.gps.split(",").map((v) => Number(v.trim()));
+            const hasValidCoords = rawParts.length === 2 && Number.isFinite(rawParts[0]) && Number.isFinite(rawParts[1]);
+            return (
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <label className={labelClass} htmlFor="gps">GPS coordinates (latitude, longitude)</label>
+                  {hasValidCoords && (
+                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-100">
+                      <MapPin size={11} /> Pin saved ({rawParts[0].toFixed(4)}, {rawParts[1].toFixed(4)})
+                    </span>
+                  )}
+                </div>
+                <input id="gps" name="gps" value={form.gps} onChange={setField} className={inputClass} placeholder="31.5204, 74.3587" required />
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setPickerOpen(true)}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-orange-500 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-orange-600 transition-colors"
+                  >
+                    <MapPin size={14} />
+                    {hasValidCoords ? "Adjust pin on map" : "Pick location on map"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={useCurrentLocation}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors"
+                  >
+                    <Navigation size={14} />
+                    Use current location
+                  </button>
+                </div>
+
+                {hasValidCoords && (
+                  <div className="mt-3 overflow-hidden rounded-xl border border-slate-200 shadow-xs">
+                    <GoogleMapPreview
+                      lat={rawParts[0]}
+                      lng={rawParts[1]}
+                      title={form.name ? `${form.name} location` : "Hostel location"}
+                      className="h-56 w-full"
+                    />
+                    <div className="flex items-center justify-between bg-slate-50 px-4 py-2 text-xs text-slate-500 border-t border-slate-100">
+                      <span>Live pin: {rawParts[0].toFixed(5)}, {rawParts[1].toFixed(5)}</span>
+                      <button
+                        type="button"
+                        onClick={() => setPickerOpen(true)}
+                        className="font-semibold text-orange-600 hover:text-orange-700"
+                      >
+                        Change pin
+                      </button>
+                    </div>
+                  </div>
+                )}
+                <p className="text-xs text-slate-500">Drop a pin directly on the interactive map, enter coordinates manually, or use your device GPS.</p>
+              </div>
+            );
+          })()}
+
+          {pickerOpen && (() => {
+            const rawParts = form.gps.split(",").map((v) => Number(v.trim()));
+            const hasValidCoords = rawParts.length === 2 && Number.isFinite(rawParts[0]) && Number.isFinite(rawParts[1]);
+            return (
+              <GoogleMapPicker
+                lat={hasValidCoords ? rawParts[0] : ""}
+                lng={hasValidCoords ? rawParts[1] : ""}
+                onConfirm={(la, ln) => {
+                  setForm((current) => ({ ...current, gps: `${la}, ${ln}` }));
+                  setPickerOpen(false);
+                }}
+                onClose={() => setPickerOpen(false)}
+              />
+            );
+          })()}
         </Section>
 
         <Section title="Verification documents">

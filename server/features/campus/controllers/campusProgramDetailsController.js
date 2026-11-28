@@ -37,7 +37,19 @@ export const saveProgramDetail = async (req, res) => {
   const { details, shifts, status, duration } = req.body;
 
   try {
-    const detailJson = JSON.stringify(details || {});
+    // Denormalize semester_fee as a flat root key so the homepage SQL
+    // (which reads $.semester_fee) works for dashboard-entered programs too.
+    const detailsWithFee = { ...(details || {}) };
+    if (Array.isArray(detailsWithFee.fees)) {
+      const semRow = detailsWithFee.fees.find((f) =>
+        /semester/i.test(f.frequency || "")
+      );
+      const amount = semRow ? Number(String(semRow.amount).replace(/,/g, "")) : NaN;
+      if (amount > 0) {
+        detailsWithFee.semester_fee = amount;
+      }
+    }
+    const detailJson = JSON.stringify(detailsWithFee);
     const updates = ["details=?", "shifts=?", "status=?"];
     const values = [detailJson, shifts || null, status || "draft"];
     if (duration !== undefined) {

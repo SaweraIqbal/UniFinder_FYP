@@ -187,6 +187,61 @@ export async function getCampusDetail(id) {
   return res.json();
 }
 
+// ── Campus Hostel Management ─────────────────────────────────────────────────
+
+export async function listCampusHostels(campusId) {
+  const res = await fetch(`${API}/api/campus/${encodeURIComponent(campusId)}/hostels`, {
+    headers: authHeaders(),
+  });
+  return { ok: res.ok, data: await res.json() };
+}
+
+export async function addCampusHostel(campusId, formData) {
+  const res = await fetch(`${API}/api/campus/${encodeURIComponent(campusId)}/hostels`, {
+    method: "POST",
+    headers: authHeaders(),   // no Content-Type — multipart handled by FormData
+    body: formData,
+  });
+  return { ok: res.ok, data: await res.json() };
+}
+
+export async function updateCampusHostel(hostelId, payload) {
+  const res = await fetch(`${API}/api/campus/hostels/${encodeURIComponent(hostelId)}`, {
+    method: "PUT",
+    headers: { ...authHeaders(), "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  return { ok: res.ok, data: await res.json() };
+}
+
+export async function deleteCampusHostel(hostelId) {
+  const res = await fetch(`${API}/api/campus/hostels/${encodeURIComponent(hostelId)}`, {
+    method: "DELETE",
+    headers: authHeaders(),
+  });
+  return { ok: res.ok, data: await res.json() };
+}
+
+export async function setHostelAvailability(campusId, hostel_available) {
+  const res = await fetch(
+    `${API}/api/campus/${encodeURIComponent(campusId)}/hostel-availability`,
+    {
+      method: "PUT",
+      headers: { ...authHeaders(), "Content-Type": "application/json" },
+      body: JSON.stringify({ hostel_available }),
+    }
+  );
+  return { ok: res.ok, data: await res.json() };
+}
+
+export async function deleteCampusHostelPhoto(hostelId, photoId) {
+  const res = await fetch(
+    `${API}/api/campus/hostels/${encodeURIComponent(hostelId)}/photos/${encodeURIComponent(photoId)}`,
+    { method: "DELETE", headers: authHeaders() }
+  );
+  return { ok: res.ok, data: await res.json() };
+}
+
 /**
  * compareCampuses — fetch full detail for 2-3 campuses in one round-trip.
  * @param {string[]} ids - array of 2 or 3 campus IDs

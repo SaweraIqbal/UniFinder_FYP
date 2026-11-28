@@ -1,14 +1,5 @@
 import { useState } from "react";
-import {
-  FiUserPlus,
-  FiSearch,
-  FiSend,
-  FiCheckSquare,
-  FiArrowRight,
-  FiShield,
-  FiZap,
-  FiCheck,
-} from "react-icons/fi";
+import { UserPlus, Search, Send, CheckSquare, ArrowRight, Shield, Zap, Check } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
 const steps = [
@@ -17,7 +8,7 @@ const steps = [
     stepNum: "01",
     title: "Create Single Profile",
     shortDesc: "Sign up, build your profile, and upload documents just once.",
-    icon: <FiUserPlus className="w-6 h-6" />,
+    icon: <UserPlus className="w-6 h-6" />,
     badge: "Takes 2 Minutes",
     highlights: [
       "Upload documents once, based on your program level",
@@ -34,7 +25,7 @@ const steps = [
     title: "Search & Compare",
     shortDesc:
       "Filter institutions by merit, location, and fees. Compare side-by-side.",
-    icon: <FiSearch className="w-6 h-6" />,
+    icon: <Search className="w-6 h-6" />,
     badge: "19+ Verified Campuses",
     highlights: [
       "Filter by fee range, entry test, and city",
@@ -50,7 +41,7 @@ const steps = [
     stepNum: "03",
     title: "1-Click Apply",
     shortDesc: "Submit applications to multiple universities instantly.",
-    icon: <FiSend className="w-6 h-6" />,
+    icon: <Send className="w-6 h-6" />,
     badge: "Instant Submission",
     highlights: [
       "No repetitive form filling required",
@@ -66,7 +57,7 @@ const steps = [
     stepNum: "04",
     title: "Hostel Discovery",
     shortDesc: "Find physically verified hostels near your university.",
-    icon: <FiCheckSquare className="w-6 h-6" />,
+    icon: <CheckSquare className="w-6 h-6" />,
     badge: "Trusted Hostels",
     highlights: [
       "Browse 100% verified hostel properties",
@@ -121,7 +112,7 @@ export default function HowItWorks() {
 
         <div className="text-center mb-16">
           <span className="inline-flex items-center gap-2 text-xs font-semibold tracking-widest uppercase bg-orange-500/20 text-orange-400 border border-orange-500/30 px-4 py-1.5 rounded-full mb-4">
-            <FiZap className="w-3.5 h-3.5" />
+            <Zap className="w-3.5 h-3.5" />
             Simple 4-Step Process
           </span>
           <h2 className="text-2xl md:text-4xl font-extrabold mb-2 tracking-tight">
@@ -199,7 +190,7 @@ export default function HowItWorks() {
 
             <div className="lg:col-span-7 space-y-5">
               <div className="inline-flex items-center gap-2 text-xs font-semibold px-3 py-1 rounded-lg bg-orange-500/10 text-orange-400 border border-orange-500/20">
-                <FiShield className="w-3.5 h-3.5 text-orange-400" />
+                <Shield className="w-3.5 h-3.5 text-orange-400" />
                 {currentStep.badge}
               </div>
 
@@ -218,7 +209,7 @@ export default function HowItWorks() {
                     className="flex items-center gap-3 bg-slate-900/50 p-3 rounded-xl border border-slate-700/50"
                   >
                     <div className="w-6 h-6 rounded-full bg-orange-500/20 text-orange-400 flex items-center justify-center flex-shrink-0">
-                      <FiCheck className="w-3.5 h-3.5" />
+                      <Check className="w-3.5 h-3.5" />
                     </div>
                     <span className="text-xs sm:text-sm text-gray-200 font-medium">
                       {h}
@@ -233,7 +224,7 @@ export default function HowItWorks() {
                   className="px-6 py-3 bg-orange-500 text-slate-950 rounded-xl font-bold text-sm hover:bg-orange-400 transition-all shadow-lg shadow-orange-500/25 flex items-center gap-2 group"
                 >
                   <span>{currentStep.actionText}</span>
-                  <FiArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                  <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
                 </button>
               </div>
             </div>

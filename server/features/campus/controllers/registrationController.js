@@ -114,6 +114,8 @@ export const submitRegistration = async (req, res) => {
     phone,
     officialEmail,
     declarationAccepted,
+    lat,
+    lng,
   } = req.body;
 
   const errors = {};
@@ -211,18 +213,21 @@ export const submitRegistration = async (req, res) => {
 
     const campusDocument = req.file || null;
 
+    const numLat = lat && Number.isFinite(Number(lat)) ? Number(lat) : null;
+    const numLng = lng && Number.isFinite(Number(lng)) ? Number(lng) : null;
+
     await connection.query(
       `INSERT INTO campus_registrations
        (
          id, publicId, registrantUserId, registrantEmail,
          universityId, campusType, officialName, province,
-         city, address, registrantName, designation,
+         city, address, lat, lng, registrantName, designation,
          phone, officialEmail, document_originalName,
          document_storedPath, document_size,
          declarationAccepted, status, history, submittedAt
        )
        VALUES (
-         ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,'pending',?,NOW()
+         ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,'pending',?,NOW()
        )`,
       [
         registrationId,
@@ -235,6 +240,8 @@ export const submitRegistration = async (req, res) => {
         province,
         city.trim(),
         (address || "").trim(),
+        numLat,
+        numLng,
         registrantName.trim(),
         designation,
         canonPhone,
@@ -344,6 +351,7 @@ export const resubmitRegistration = async (req, res) => {
   const {
     campusType, officialName, province, city, address,
     registrantName, designation, phone, officialEmail, declarationAccepted,
+    lat, lng,
   } = req.body;
 
   const errors = {};
@@ -371,9 +379,12 @@ export const resubmitRegistration = async (req, res) => {
   try { history = JSON.parse(reg.history || "[]"); } catch {}
   history.push({ status: "pending", note: "Resubmitted", at: new Date() });
 
+  const numLat = lat && Number.isFinite(Number(lat)) ? Number(lat) : null;
+  const numLng = lng && Number.isFinite(Number(lng)) ? Number(lng) : null;
+
   const params = [
     campusType, officialName.trim(), province, city.trim(),
-    (address || "").trim(), registrantName.trim(), designation,
+    (address || "").trim(), numLat, numLng, registrantName.trim(), designation,
     canonPhone, officialEmail?.trim() || null,
     JSON.stringify(history),
   ];
@@ -388,6 +399,7 @@ export const resubmitRegistration = async (req, res) => {
   await query(
     `UPDATE campus_registrations SET
        campusType=?, officialName=?, province=?, city=?, address=?,
+       lat=?, lng=?,
        registrantName=?, designation=?, phone=?, officialEmail=?,
        status='pending',
        rejection_reason=NULL, rejection_note=NULL, rejection_decidedAt=NULL, rejected_by=NULL,
@@ -690,12 +702,13 @@ export const updateRegistrationStatus = async (req, res) => {
         await query(
           `INSERT INTO campuses
              (id, university_id, campus_admin_uid, verification_id, name, campus_type,
-              city, province, address, phone, email)
-           VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+              city, province, address, phone, email, lat, lng)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
           [
             cid, reg.universityId, reg.registrantUserId, reg.id,
             reg.officialName, reg.campusType, reg.city, reg.province,
             reg.address, reg.phone, reg.officialEmail || reg.registrantEmail,
+            reg.lat || null, reg.lng || null,
           ]
         );
       }

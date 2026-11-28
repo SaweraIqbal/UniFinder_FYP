@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { FiArrowRight, FiCheckCircle, FiX, FiClock } from "react-icons/fi";
+import { ArrowRight, CheckCircle, X, Clock } from "lucide-react";
 
 import searchIcon from "../../../assets/search.png";
 import compareIcon from "../../../assets/compare.png";
@@ -152,7 +152,7 @@ export default function Features() {
                     }`}
                   >
                     {feature.isComingSoon && (
-                      <FiClock className="w-3 h-3 inline mr-1 -mt-0.5" />
+                    <Clock className="w-3 h-3 inline mr-1 -mt-0.5" />
                     )}
                     {feature.eyebrow}
                   </span>
@@ -186,7 +186,7 @@ export default function Features() {
                         ? "Preview Coming Soon"
                         : "Explore Feature Details"}
                     </span>
-                    <FiArrowRight className="w-4 h-4 group-hover:translate-x-1.5 transition-transform" />
+                    <ArrowRight className="w-4 h-4 group-hover:translate-x-1.5 transition-transform" />
                   </div>
                 </div>
               </div>
@@ -220,12 +220,12 @@ export default function Features() {
                 onClick={() => setSelectedFeature(null)}
                 className="absolute top-4 right-4 text-gray-400 hover:text-slate-800 bg-white/90 hover:bg-white p-2 rounded-full transition shadow-sm border border-gray-100"
               >
-                <FiX className="w-5 h-5" />
+                <X className="w-5 h-5" />
               </button>
 
               {selectedFeature.isComingSoon && (
                 <span className="absolute top-4 left-4 inline-flex items-center gap-1.5 text-[10px] font-bold tracking-widest uppercase text-gray-500 bg-gray-100 px-3 py-1.5 rounded-full">
-                  <FiClock className="w-3 h-3" />
+                  <Clock className="w-3 h-3" />
                   Coming Soon
                 </span>
               )}
@@ -247,7 +247,7 @@ export default function Features() {
 
               <div className="bg-orange-50/60 rounded-2xl p-5 border border-orange-100 mb-3">
                 <h4 className="text-sm font-bold text-slate-800 mb-4 flex items-center gap-2">
-                  <FiCheckCircle className="text-orange-500 w-5 h-5" />
+                  <CheckCircle className="text-orange-500 w-5 h-5" />
                   {selectedFeature.detailTitle}
                 </h4>
                 <ul className="space-y-3 text-sm text-gray-600">

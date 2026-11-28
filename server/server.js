@@ -1,6 +1,8 @@
 import "dotenv/config";
 import express from "express";
 import cors from "cors";
+import helmet from "helmet";
+import rateLimit from "express-rate-limit";
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -27,7 +29,16 @@ import hostelProfileRoutes from "./features/hostel/hostelProfileRoutes.js";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 
-app.use(cors());
+app.use(helmet({
+  // Allow the frontend (different port) to load images, fonts, and media
+  // served from this API server. Without this Helmet blocks all cross-origin
+  // resource loads with ERR_BLOCKED_BY_RESPONSE.NotSameOrigin.
+  crossOriginResourcePolicy: { policy: "cross-origin" },
+}));
+app.use(cors({
+  origin: process.env.CLIENT_URL || "http://localhost:5173",
+  credentials: true,
+}));
 app.use(express.json());
 
 const studentUploadsDir = path.join(__dirname, "uploads", "students");
@@ -107,6 +118,14 @@ dbReady
     console.error("Database initialization failed:", error.message);
   });
 
+app.use("/api/auth", rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 20,                   // 20 attempts per window per IP
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { message: "Too many requests, please try again later." },
+}));
+
 app.use("/api/auth", authRoutes);
 app.use("/api", dashboardRoutes);
 app.use("/api", registrationRoutes);
@@ -129,13 +148,16 @@ app.use(
 
 app.use((err, req, res, next) => {
   if (err) {
-    console.log("Request error:", err.message);
-    return res.status(400).json({ message: err.message || "Upload error" });
+    const isDev = process.env.NODE_ENV !== "production";
+    console.error("Request error:", err.message);
+    return res.status(err.status || 400).json({
+      message: isDev ? err.message : "An unexpected error occurred",
+    });
   }
   next();
 });
 
-const PORT = 5000;
+const PORT = process.env.PORT || 5000;
 
 app.listen(PORT, () => {
   console.log("Server running on port " + PORT);

@@ -1097,3 +1097,99 @@ export const deleteHostel = async (req, res) => {
     return res.status(500).json({ message: "Server error" });
   }
 };
+
+// ── Nearby-campus visibility ──────────────────────────────────────────────────
+// GET /api/hostels/:id/nearby-campuses
+// Returns every campus within 5 km of the hostel's GPS pin, with a `visible`
+// flag that tells the owner whether this hostel actually appears on that
+// campus's Hostels tab (hostel is approved + campus has hostel_available=1).
+
+const NEARBY_RADIUS_KM = 5;
+
+const toRadHC = (v) => (v * Math.PI) / 180;
+const haversineHC = (lat1, lon1, lat2, lon2) => {
+  const R = 6371;
+  const dLat = toRadHC(lat2 - lat1);
+  const dLon = toRadHC(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRadHC(lat1)) * Math.cos(toRadHC(lat2)) *
+    Math.sin(dLon / 2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+};
+
+export const getNearbyCampuses = async (req, res) => {
+  try {
+    // Ownership check — hostel must belong to the requesting user.
+    const hostelRows = await query(
+      `SELECT h.id, h.lat, h.lng, h.status, h.hostel_type
+       FROM hostels h
+       WHERE h.id = ? AND h.owner_uid = ? LIMIT 1`,
+      [req.params.id, req.user.id]
+    );
+
+    if (!hostelRows.length) {
+      return res.status(404).json({ message: "Hostel not found." });
+    }
+
+    const hostel = hostelRows[0];
+    const hLat = hostel.lat != null ? Number(hostel.lat) : null;
+    const hLng = hostel.lng != null ? Number(hostel.lng) : null;
+
+    // No coordinates yet — tell the frontend so it can prompt the owner.
+    if (hLat == null || hLng == null) {
+      return res.json({
+        hasLocation: false,
+        radiusKm: NEARBY_RADIUS_KM,
+        approved: hostel.status === "approved",
+        campuses: [],
+      });
+    }
+
+    // Fetch all campuses that have coordinates.
+    const campusRows = await query(
+      `SELECT c.id, c.name, c.city, c.hostel_available,
+              u.name AS university_name,
+              c.lat, c.lng
+       FROM campuses c
+       LEFT JOIN universities u ON u.id = c.university_id
+       WHERE c.lat IS NOT NULL AND c.lng IS NOT NULL
+         AND c.lat <> 0 AND c.lng <> 0
+         AND c.status = 'active'`
+    );
+
+    const isApproved = hostel.status === "approved";
+
+    const nearby = campusRows
+      .map((campus) => {
+        const cLat = Number(campus.lat);
+        const cLng = Number(campus.lng);
+        if (!Number.isFinite(cLat) || !Number.isFinite(cLng)) return null;
+        const dist = haversineHC(hLat, hLng, cLat, cLng);
+        if (dist > NEARBY_RADIUS_KM) return null;
+        const hosted = !!campus.hostel_available;
+        return {
+          id: campus.id,
+          name: campus.name,
+          city: campus.city || null,
+          university_name: campus.university_name || null,
+          distance_km: Math.round(dist * 10) / 10,
+          hosted,
+          // visible = this hostel actually shows on that campus's Hostels tab
+          visible: isApproved && hosted,
+        };
+      })
+      .filter(Boolean)
+      .sort((a, b) => a.distance_km - b.distance_km);
+
+    return res.json({
+      hasLocation: true,
+      radiusKm: NEARBY_RADIUS_KM,
+      approved: isApproved,
+      campuses: nearby,
+    });
+  } catch (err) {
+    console.error("getNearbyCampuses error:", err);
+    return res.status(500).json({ message: "Could not load nearby campuses." });
+  }
+};

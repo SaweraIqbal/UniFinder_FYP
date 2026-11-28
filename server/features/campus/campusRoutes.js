@@ -55,6 +55,8 @@ import {
 import {
   listHostels,
   addHostel,
+  updateHostel,
+  deleteHostel,
   setHostelAvailability,
   addHostelPhotos,
   setHostelCover,
@@ -113,6 +115,8 @@ router.put("/campus/:campusId/facilities",       ...campusAuth, express.json(), 
 
 router.get   ("/campus/:campusId/hostels",             ...campusAuth, listHostels);
 router.post  ("/campus/:campusId/hostels",             ...campusAuth, campusHostelPhotoUpload, addHostel);
+router.put   ("/campus/hostels/:hostelId",              ...campusAuth, express.json(), updateHostel);
+router.delete("/campus/hostels/:hostelId",              ...campusAuth, deleteHostel);
 router.put   ("/campus/:campusId/hostel-availability", ...campusAuth, express.json(), setHostelAvailability);
 router.post  ("/campus/hostels/:hostelId/photos",      ...campusAuth, campusHostelExtraPhotoUpload, addHostelPhotos);
 router.put   ("/campus/hostels/:hostelId/photos/:photoId/cover", ...campusAuth, setHostelCover);

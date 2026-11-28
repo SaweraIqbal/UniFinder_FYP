@@ -101,7 +101,8 @@ const issueSession = async (user) => {
   const payload = { id: user.id, email: user.email, role: user.role };
   if (universityId) payload.university_id = universityId;
 
-  const token = jwt.sign(payload, env.JWT_SECRET || "secretkey", { expiresIn: "1d" });
+  if (!env.JWT_SECRET) throw new Error("JWT_SECRET environment variable is not set");
+  const token = jwt.sign(payload, env.JWT_SECRET, { expiresIn: "1d" });
 
   return {
     token,

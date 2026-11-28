@@ -93,7 +93,6 @@ export default function ResearchProfileSection({ targetLevel, onSaved, hidden, o
   const [interestInput, setInterestInput] = useState("");
 
   useEffect(() => {
-    if (hidden) return;
     fetchResearch().then(({ ok, data }) => {
       if (!ok) return;
       setProfile(data.profile);

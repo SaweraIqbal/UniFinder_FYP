@@ -9,7 +9,8 @@ import ProgramRequestsPage                                 from "./pages/Program
 import FacilitiesPage                                      from "./pages/FacilitiesPage";
 import GalleryPage,           { GalleryActions }           from "./pages/GalleryPage";
 import SocietiesPage,         { SocietiesActions }         from "./pages/SocietiesPage";
-import HostelsPage                                         from "./pages/CampusHostelReviewPage";
+import CampusHostelsPage                                   from "./pages/CampusHostelsPage";
+import HostelReviewPage                                    from "./pages/CampusHostelReviewPage";
 import ActivityLogPage                                     from "./pages/ActivityLogPage";
 
 function PageActions({ page, uploadOpen, setUploadOpen, addSociety, setAddSociety }) {
@@ -34,7 +35,8 @@ function ActivePage({ page, galleryUploadTrigger, societyAddTrigger }) {
     case "facilities":        return <FacilitiesPage />;
     case "gallery":           return <GalleryPage externalUploadTrigger={galleryUploadTrigger} />;
     case "societies":         return <SocietiesPage externalAddTrigger={societyAddTrigger} />;
-    case "hostels":           return <HostelsPage />;
+    case "hostels":           return <CampusHostelsPage />;
+    case "hostel-review":     return <HostelReviewPage />;
     case "activity":          return <ActivityLogPage />;
     default:                  return <OverviewPage />;
   }

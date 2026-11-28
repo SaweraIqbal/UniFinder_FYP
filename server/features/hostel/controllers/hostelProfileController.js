@@ -119,6 +119,7 @@ export const updateHostelProfile = async (req, res) => {
 
       if (
         key === "floors" &&
+        v !== null &&
         !(Number.isInteger(v) && v >= 1 && v <= 200)
       ) {
         return res.status(400).json({
@@ -128,6 +129,7 @@ export const updateHostelProfile = async (req, res) => {
 
       if (
         key === "lat" &&
+        v !== null &&
         !(typeof v === "number" &&
           Number.isFinite(v) &&
           v >= -90 && v <= 90)
@@ -139,6 +141,7 @@ export const updateHostelProfile = async (req, res) => {
 
       if (
         key === "lng" &&
+        v !== null &&
         !(typeof v === "number" &&
           Number.isFinite(v) &&
           v >= -180 && v <= 180)

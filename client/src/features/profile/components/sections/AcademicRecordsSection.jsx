@@ -15,7 +15,10 @@ import {
   updateAcademicRecord as apiUpdateRecord,
   deleteAcademicRecord as apiDeleteRecord,
 } from "../../api/studentProfile";
-import { ACADEMIC_REQUIRED_TYPES, ACADEMIC_LEVEL_LABELS } from "../../config/profileRequirements";
+import {
+  ACADEMIC_REQUIRED_TYPES,
+  ACADEMIC_LEVEL_LABELS,
+} from "../../config/profileRequirements";
 
 const LEVEL_OPTIONS = [
   "Matric", "Intermediate", "ADP", "Bachelor", "Master", "MS_MPhil", "PhD",
@@ -310,7 +313,7 @@ export default function AcademicRecordsSection({ targetLevel, onSaved, onEditCha
     <SectionCard
       id="academic"
       title="Academic Records"
-      helperText="Add a record for each qualification. Required types are shown below."
+      helperText="Add a record for each qualification. Required records for the selected level are shown below."
       isComplete={isComplete}
       isEditing={isEditing}
       savedOk={savedOk}
@@ -322,7 +325,7 @@ export default function AcademicRecordsSection({ targetLevel, onSaved, onEditCha
       {/* Missing-types banner */}
       {missingTypes.length > 0 && (
         <div className="mb-4 px-3 py-2 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-700">
-          <span className="font-medium">Required for {targetLevel}:</span>{" "}
+          <span className="font-semibold">Required for {targetLevel}:</span>{" "}
           {missingTypes.map((t) => ACADEMIC_LEVEL_LABELS[t] || t).join(", ")}
         </div>
       )}

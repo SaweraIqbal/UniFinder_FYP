@@ -1,4 +1,4 @@
-import { useState, useRef, useDeferredValue, useCallback, useEffect } from "react";
+import { useState, useRef, useDeferredValue, useCallback, useEffect, lazy, Suspense } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Shield,
@@ -25,7 +25,7 @@ import CampusApprovals from "../components/CampusApprovals.jsx";
 import ProgramManagement from "../components/ProgramManagement.jsx";
 import ProgramApprovals from "../components/ProgramApprovals.jsx";
 import HostelApprovals from "../../../shared/components/HostelReviewDashboard.jsx";
-import Analytics from "../components/Analytics.jsx";
+const Analytics = lazy(() => import("../components/Analytics.jsx"));
 import ActivityLog from "../components/ActivityLog.jsx";
 import { useAuth } from "../../auth/AuthContext.jsx";
 import { setFlash } from "../../../shared/utils/flash.js";
@@ -52,7 +52,11 @@ function renderScreen(screen, navigate) {
     case "hostel-approvals":
       return <HostelApprovals reviewer="admin" />;
     case "analytics":
-      return <Analytics onNavigate={navigate} />;
+      return (
+        <Suspense fallback={<div className="flex items-center justify-center h-64 text-gray-400">Loading analytics...</div>}>
+          <Analytics onNavigate={navigate} />
+        </Suspense>
+      );
     case "activity-log":
       return <ActivityLog />;
     default:

@@ -24,7 +24,7 @@ import CampusTransport from "../components/CampusTransport";
 import Scholarships from "../components/Scholarships";
 import CampusFacilities from "../components/CampusFacilities";
 import NearbyHostels from "../components/NearbyHostels";
-import CampusMapEmbed from "../../../shared/components/CampusMapEmbed";
+import GoogleMapPreview from "../../../shared/components/GoogleMapPreview";
 
 import programIcon from "../../../assets/program.png";
 import activeUsersIcon from "../../../assets/activeusers.png";
@@ -694,7 +694,47 @@ function OverviewTab({ campus, heroImage }) {
               </div>
             </div>
 
-            <CampusMapEmbed lat={campus.lat} lng={campus.lng} label={campus.name} />
+            <div className="rounded-2xl border border-gray-200 overflow-hidden shadow-sm">
+              {(campus.lat && campus.lng) ? (
+                <>
+                  <GoogleMapPreview
+                    lat={campus.lat}
+                    lng={campus.lng}
+                    title={campus.name}
+                    className="w-full h-[220px]"
+                  />
+                  <div className="flex items-center justify-between px-4 py-3 bg-white border-t border-gray-100">
+                    <div className="flex items-center gap-1.5 text-xs text-gray-500">
+                      <MapPin size={12} className="text-orange-400" />
+                      <span>{parseFloat(campus.lat).toFixed(5)}, {parseFloat(campus.lng).toFixed(5)}</span>
+                    </div>
+                    <a
+                      href={`https://www.google.com/maps?q=${campus.lat},${campus.lng}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-orange-500 hover:text-orange-600 transition-colors"
+                    >
+                      Get Directions <ExternalLink size={11} />
+                    </a>
+                  </div>
+                </>
+              ) : (
+                <div className="flex flex-col items-center justify-center gap-3 py-10 bg-gray-50">
+                  <MapPin size={28} className="text-gray-300" />
+                  <p className="text-xs text-gray-400 text-center px-4">
+                    Map coordinates not set for this campus.
+                  </p>
+                  <a
+                    href={`https://www.google.com/maps/search/${encodeURIComponent(campus.name)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-orange-500 hover:text-orange-600"
+                  >
+                    Search on Google Maps <ExternalLink size={11} />
+                  </a>
+                </div>
+              )}
+            </div>
 
             <div className="bg-white border border-gray-200 rounded-2xl p-5 shadow-sm hover:shadow-md hover:border-orange-100 transition-all duration-300">
               <h3 className="text-sm font-bold text-gray-800 mb-4 flex items-center gap-2">
@@ -740,7 +780,7 @@ function OverviewTab({ campus, heroImage }) {
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
             {galleryImages.slice(0, 3).map((image, idx) => (
               <button key={`${image}-${idx}`} type="button" className="aspect-[4/3] rounded-xl overflow-hidden bg-gray-100 group" onClick={() => setShowGallery(true)} aria-label={`Open campus gallery, image ${idx + 1}`}>
-                <img src={image} alt={campus.images[idx]?.caption || `${campus.name} campus`} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+                <img src={image} alt={campus.images[idx]?.caption || `${campus.name} campus`} loading="lazy" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
               </button>
             ))}
           </div>
@@ -876,7 +916,7 @@ function CampusGalleryTab({ images }) {
                 className={`relative min-h-[180px] sm:min-h-0 overflow-hidden rounded-xl bg-gray-100 text-left group ${tileSize}`}
                 aria-label={`Open campus gallery image ${index + 1}${image.caption ? `: ${image.caption}` : ""}`}
               >
-                <img src={image.url} alt={image.caption || `Campus image ${index + 1}`} className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
+                <img src={image.url} alt={image.caption || `Campus image ${index + 1}`} loading="lazy" className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
                 {(image.caption || image.category) && (
                   <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/30 to-transparent px-4 pb-3 pt-10 text-white">
                     {image.caption && <span className="block text-sm font-semibold">{image.caption}</span>}

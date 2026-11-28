@@ -8,6 +8,7 @@ import { toast } from "react-toastify";
 
 import { PageHeader } from "./ui";
 import SharedPill, { getApprovalStages } from "../../../shared/components/StatusPill";
+import GoogleMapPreview from "../../../shared/components/GoogleMapPreview";
 import { useUniversityAdmin } from "./UniversityAdminContext";
 import {
   uniAdminListCampusRegistrations,
@@ -236,6 +237,39 @@ function ReviewDrawer({ reg, onClose, onApprove, onReject, onResubmit, actionLoa
             <InfoRow icon={Building2} label="Type"     value={reg.campusType} />
             <InfoRow icon={MapPin}    label="Location" value={`${reg.city}, ${reg.province}`} />
             <InfoRow icon={MapPin}    label="Address"  value={reg.address || "—"} />
+
+            <div className="pt-2">
+              <div className="flex items-center justify-between mb-1.5">
+                <span className="text-xs font-semibold text-slate-600">Location Map Preview</span>
+                {reg.lat && reg.lng && (
+                  <span className="text-[11px] text-slate-400">
+                    {parseFloat(reg.lat).toFixed(4)}, {parseFloat(reg.lng).toFixed(4)}
+                  </span>
+                )}
+              </div>
+              <div className="rounded-xl border border-slate-200 overflow-hidden shadow-xs">
+                <GoogleMapPreview
+                  lat={reg.lat}
+                  lng={reg.lng}
+                  query={reg.lat && reg.lng ? "" : [reg.officialName, reg.address, reg.city, reg.province].filter(Boolean).join(", ")}
+                  title={`${reg.officialName} location map`}
+                  className="w-full h-44"
+                />
+                <div className="flex items-center justify-between px-3 py-1.5 bg-slate-50 border-t border-slate-100 text-xs text-slate-500">
+                  <span className="truncate pr-2">{[reg.city, reg.province].filter(Boolean).join(", ") || "Location"}</span>
+                  <a
+                    href={reg.lat && reg.lng
+                      ? `https://www.google.com/maps?q=${reg.lat},${reg.lng}`
+                      : `https://www.google.com/maps/search/${encodeURIComponent([reg.officialName, reg.city].filter(Boolean).join(" "))}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-medium text-orange-600 hover:text-orange-700 whitespace-nowrap"
+                  >
+                    Open in Maps ↗
+                  </a>
+                </div>
+              </div>
+            </div>
           </section>
 
           <section className="space-y-2.5">

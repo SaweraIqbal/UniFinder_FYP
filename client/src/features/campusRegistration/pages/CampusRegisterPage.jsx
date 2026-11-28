@@ -11,7 +11,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate }  from "react-router-dom";
-import { Check, ChevronDown, Search, X, AlertTriangle, Loader2 } from "lucide-react";
+import { Check, ChevronDown, Search, X, AlertTriangle, Loader2, MapPin } from "lucide-react";
 import { toast }        from "react-toastify";
 
 import CampusRegShell              from "../components/CampusRegShell";
@@ -19,6 +19,8 @@ import UploadTile                  from "../components/UploadTile";
 import { useCampusRegistration }   from "../CampusRegistrationContext";
 import { API, authHeaders }        from "../../../shared/api/client";
 import { CAMPUS_TYPES, PROVINCES, DESIGNATIONS } from "../constants";
+import GoogleMapPicker             from "../../../shared/components/GoogleMapPicker";
+import GoogleMapPreview            from "../../../shared/components/GoogleMapPreview";
 
 const PHONE_RE_LOCAL = /^03\d{9}$/;
 const PHONE_RE_INTL  = /^\+923\d{9}$/;
@@ -226,6 +228,8 @@ function buildForm(prefill) {
     province:       prefill?.province       || "Punjab",
     city:           prefill?.city           || "",
     address:        prefill?.address        || "",
+    lat:            prefill?.lat != null ? String(prefill.lat) : "",
+    lng:            prefill?.lng != null ? String(prefill.lng) : "",
     registrantName: prefill?.registrantName || "",
     designation:    prefill?.designation    || "",
     phone:          prefill?.phone          || "",
@@ -272,6 +276,7 @@ export default function CampusRegisterPage() {
   const [touched,    setTouched]    = useState({});
   const [dupError,   setDupError]   = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
 
   const fieldRefs = useRef({});
   const reg       = (name) => (el) => { if (el) fieldRefs.current[name] = el; };
@@ -329,6 +334,8 @@ export default function CampusRegisterPage() {
       fd.append("province",        form.province);
       fd.append("city",            form.city.trim());
       fd.append("address",         form.address.trim());
+      if (form.lat) fd.append("lat", form.lat);
+      if (form.lng) fd.append("lng", form.lng);
       fd.append("registrantName",  form.registrantName.trim());
       fd.append("designation",     form.designation);
       fd.append("phone",           form.phone.trim());
@@ -506,7 +513,87 @@ export default function CampusRegisterPage() {
               className={`${inputCls(false)} resize-y`}
             />
           </div>
+
+          <div className="pt-2 border-t border-slate-100">
+            <div className="flex items-center justify-between mb-2">
+              <div>
+                <Label>Campus Coordinates &amp; Map</Label>
+                <p className="text-[11px] text-slate-400">
+                  Pick the campus location pin on Google Maps or input coordinates manually.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPickerOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-orange-500 px-3 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-orange-600 transition-colors"
+              >
+                <MapPin size={13} />
+                {form.lat && form.lng ? "Adjust map pin" : "Pick on Google Maps"}
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
+              <div>
+                <span className="text-[10px] uppercase font-semibold text-slate-500 mb-1 block">Latitude</span>
+                <input
+                  type="number"
+                  step="any"
+                  value={form.lat}
+                  onChange={setE("lat")}
+                  placeholder="e.g. 31.5204"
+                  className={inputCls(false)}
+                />
+              </div>
+              <div>
+                <span className="text-[10px] uppercase font-semibold text-slate-500 mb-1 block">Longitude</span>
+                <input
+                  type="number"
+                  step="any"
+                  value={form.lng}
+                  onChange={setE("lng")}
+                  placeholder="e.g. 74.3587"
+                  className={inputCls(false)}
+                />
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-slate-200 overflow-hidden shadow-xs">
+              <GoogleMapPreview
+                lat={form.lat}
+                lng={form.lng}
+                query={form.lat && form.lng ? "" : [form.officialName, form.address, form.city, form.province].filter(Boolean).join(", ")}
+                title={form.officialName ? `${form.officialName} map` : "Campus map preview"}
+                className="w-full h-48"
+              />
+              <div className="flex items-center justify-between px-3.5 py-2 bg-slate-50 border-t border-slate-100 text-xs text-slate-500">
+                <span>
+                  {form.lat && form.lng
+                    ? `✓ Coordinates pinned: ${parseFloat(form.lat).toFixed(4)}, ${parseFloat(form.lng).toFixed(4)}`
+                    : [form.city, form.province].filter(Boolean).join(", ") || "Location preview on map"}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setPickerOpen(true)}
+                  className="font-semibold text-orange-600 hover:text-orange-700"
+                >
+                  {form.lat && form.lng ? "Change pin" : "Open Map Picker"}
+                </button>
+              </div>
+            </div>
+          </div>
         </Section>
+
+        {pickerOpen && (
+          <GoogleMapPicker
+            lat={form.lat}
+            lng={form.lng}
+            onConfirm={(la, ln) => {
+              setForm((f) => ({ ...f, lat: String(la), lng: String(ln) }));
+              setPickerOpen(false);
+            }}
+            onClose={() => setPickerOpen(false)}
+          />
+        )}
 
         <Section letter="C" title="Verification Details">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

@@ -1,28 +1,51 @@
 /**
- * ProfileSummaryCard — summary card with public profile photo.
+ * ProfileSummaryCard
  *
- * Photos are now stored at /uploads/students/avatars/{userId}_avatar.jpg
- * and served as static files — no auth header needed for <img> tags.
- * Sensitive documents (CNIC, transcripts) remain private.
+ * Shows:
+ *  - Avatar (with upload)
+ *  - Student name + email
+ *  - Completion progress bar with section breakdown
+ *  - Target Level pill selector (ADP / BS / MS / MPhil / PhD)
+ *
+ * Props:
+ *  profile       — raw profile object from API
+ *  completeness  — { percentage, sections, isPersonalComplete, isAcademicComplete,
+ *                    isTestsComplete, isPreferencesComplete, missingAcademic }
+ *  activeLevel   — currently active level string (controlled by parent)
+ *  onLevelChange (level: string) => void
+ *  onAvatarSaved (url: string)   => void
  */
 import { useRef } from "react";
 import ProgressBar from "./ProgressBar";
-import { LEVELS } from "../config/profileRequirements";
+import { LEVELS, SECTION_WEIGHTS } from "../config/profileRequirements";
 import { uploadAvatar } from "../api/studentProfile";
 import { fileUrl } from "../../../shared/api/client";
 import { useAuth } from "../../auth/AuthContext.jsx";
 import { toast } from "react-toastify";
 
-export default function ProfileSummaryCard({ profile, completeness, onLevelChange, onAvatarSaved }) {
+// Section display config
+const SECTION_META = [
+  { key: "personal",    label: "Personal",    weight: SECTION_WEIGHTS.personal },
+  { key: "academic",    label: "Academic",    weight: SECTION_WEIGHTS.academic },
+  { key: "tests",       label: "Tests",       weight: SECTION_WEIGHTS.tests },
+  { key: "preferences", label: "Preferences", weight: SECTION_WEIGHTS.preferences },
+];
+
+export default function ProfileSummaryCard({
+  profile,
+  completeness,
+  activeLevel,
+  onLevelChange,
+  onAvatarSaved,
+}) {
   const { updateUser } = useAuth();
   const avatarRef = useRef(null);
 
   const pct         = completeness?.percentage ?? profile?.profile_completeness ?? 0;
   const displayName = profile?.full_name || profile?.name || "Student";
   const email       = profile?.signup_email || profile?.email || "";
-  const level       = profile?.target_level || "BS";
+  const level       = activeLevel || profile?.target_level || "BS";
 
-  // Priority: profile photo → signup avatar → generated initials
   const avatarSrc =
     fileUrl(profile?.photo_url) ??
     fileUrl(profile?.avatar_url) ??
@@ -31,7 +54,6 @@ export default function ProfileSummaryCard({ profile, completeness, onLevelChang
   const handleAvatarChange = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-
     if (!["image/jpeg", "image/jpg", "image/png", "image/webp"].includes(file.type)) {
       toast.error("Only JPG, PNG or WEBP images are allowed");
       return;
@@ -40,11 +62,8 @@ export default function ProfileSummaryCard({ profile, completeness, onLevelChang
       toast.error("Image must be under 10 MB");
       return;
     }
-
     const { ok, data } = await uploadAvatar(file);
     if (!ok) { toast.error(data?.message || "Photo upload failed"); return; }
-
-    // Update navbar avatar in AuthContext
     updateUser({ avatar: fileUrl(data.url) });
     onAvatarSaved?.(data.url);
     toast.success("Profile photo updated");
@@ -54,7 +73,7 @@ export default function ProfileSummaryCard({ profile, completeness, onLevelChang
     <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
       <div className="flex flex-col sm:flex-row items-center sm:items-start gap-5">
 
-        {/* ── Avatar ── */}
+        {/* ── Avatar ────────────────────────────────────────────────────────── */}
         <div className="relative flex-shrink-0">
           <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-full overflow-hidden border-2 border-orange-200 bg-slate-100">
             <img
@@ -87,16 +106,42 @@ export default function ProfileSummaryCard({ profile, completeness, onLevelChang
           />
         </div>
 
-        {/* ── Name + email + completeness ── */}
+        {/* ── Name + email + completeness ───────────────────────────────────── */}
         <div className="flex-1 min-w-0 w-full text-center sm:text-left">
-          <h1 className="text-lg sm:text-xl font-bold text-slate-800 leading-tight truncate">{displayName}</h1>
+          <h1 className="text-lg sm:text-xl font-bold text-slate-800 leading-tight truncate">
+            {displayName}
+          </h1>
           {email && <p className="text-sm text-slate-400 mt-0.5 truncate">{email}</p>}
-          <div className="mt-3 w-full max-w-xs sm:max-w-none">
+
+          <div className="mt-3 w-full max-w-xs sm:max-w-sm">
             <ProgressBar percentage={pct} />
           </div>
+
+          {/* Per-section mini breakdown */}
+          {completeness?.sections && (
+            <div className="mt-3 flex flex-wrap gap-2">
+              {SECTION_META.map(({ key, label, weight }) => {
+                const pts  = completeness.sections[key] ?? 0;
+                const done = pts >= weight;
+                return (
+                  <span
+                    key={key}
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium border
+                      ${done
+                        ? "bg-green-50 text-green-700 border-green-200"
+                        : "bg-amber-50 text-amber-700 border-amber-200"}`}
+                  >
+                    <span className={`w-1.5 h-1.5 rounded-full ${done ? "bg-green-500" : "bg-amber-400"}`} />
+                    {label}
+                    <span className="opacity-60">({pts}/{weight})</span>
+                  </span>
+                );
+              })}
+            </div>
+          )}
         </div>
 
-        {/* ── Target level selector ── */}
+        {/* ── Target Level selector ─────────────────────────────────────────── */}
         <div className="flex-shrink-0 text-center sm:text-right">
           <label className="block text-xs text-slate-400 font-medium mb-1.5">Target Level</label>
           <div className="flex flex-wrap gap-1.5 justify-center sm:justify-end">
@@ -114,6 +159,9 @@ export default function ProfileSummaryCard({ profile, completeness, onLevelChang
               </button>
             ))}
           </div>
+          {pct >= 100 && (
+            <p className="mt-2 text-xs text-green-600 font-medium">✓ Ready to apply</p>
+          )}
         </div>
 
       </div>

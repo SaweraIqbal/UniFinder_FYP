@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Lock, MapPin, Calendar, Plus, Trash2, Info, GraduationCap, Bell, Check } from "lucide-react";
 import { toast } from "react-toastify";
-import MapPicker from "../../../../shared/components/MapPicker";
+import GoogleMapPicker from "../../../../shared/components/GoogleMapPicker";
 import {
   Card, FormInput, FormSelect, FormTextarea,
   SaveButton, SectionTitle, StatusPill,
@@ -389,7 +389,7 @@ export default function CampusProfilePage() {
         </div>
 
         {pickerOpen && (
-          <MapPicker
+          <GoogleMapPicker
             lat={form.lat}
             lng={form.lng}
             onConfirm={(la, ln) => {

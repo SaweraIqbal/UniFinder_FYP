@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { FiXCircle, FiCheckCircle, FiAlertTriangle } from "react-icons/fi";
+import { XCircle, CheckCircle, AlertTriangle } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
 export default function ProblemFuture() {
@@ -13,7 +13,7 @@ export default function ProblemFuture() {
 
         <div className="text-center max-w-4xl mx-auto">
           <span className="inline-flex items-center gap-2 text-xs font-semibold tracking-widest uppercase bg-orange-100 text-orange-600 px-4 py-1.5 rounded-full mb-4">
-            <FiAlertTriangle className="w-3.5 h-3.5" />
+            <AlertTriangle className="w-3.5 h-3.5" />
             The Problem We Solve
           </span>
 
@@ -65,7 +65,7 @@ export default function ProblemFuture() {
             >
               <div className="flex items-center gap-3 text-red-600 font-extrabold text-lg mb-4">
                 <div className="w-10 h-10 rounded-2xl bg-red-100 flex items-center justify-center">
-                  <FiXCircle className="w-6 h-6" />
+                  <XCircle className="w-6 h-6" />
                 </div>
                 <span>Without UniFinder</span>
               </div>
@@ -100,7 +100,7 @@ export default function ProblemFuture() {
             >
               <div className="flex items-center gap-3 text-emerald-700 font-extrabold text-lg mb-4">
                 <div className="w-10 h-10 rounded-2xl bg-emerald-100 flex items-center justify-center">
-                  <FiCheckCircle className="w-6 h-6 text-emerald-600" />
+                  <CheckCircle className="w-6 h-6 text-emerald-600" />
                 </div>
                 <span>With UniFinder</span>
               </div>

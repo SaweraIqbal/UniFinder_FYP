@@ -15,6 +15,7 @@ export default function HostelRegistrationStatusPage() {
   const { logout } = useAuth();
   const hostelId = location.state?.hostelId;
   const [hostel, setHostel] = useState(null);
+  const [hasDashboard, setHasDashboard] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const redirected = useRef(false);
@@ -25,8 +26,11 @@ export default function HostelRegistrationStatusPage() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.message || "Could not load registration status.");
       const registrations = Array.isArray(data.hostels) ? data.hostels : [];
-      const current = registrations.find((item) => item.id === hostelId) || registrations[0];
+      const current = hostelId
+        ? registrations.find((item) => item.id === hostelId) || null
+        : registrations[0] || null;
       setHostel(current || null);
+      setHasDashboard(registrations.some((h) => h.id !== current?.id && h.status === "approved"));
       setError(current ? "" : "No hostel registration was found for this account.");
 
       if (current?.status === "approved" && !redirected.current) {
@@ -145,6 +149,14 @@ export default function HostelRegistrationStatusPage() {
               className="rounded-xl border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-60"
             >
               {busy ? "Submitting..." : "Resubmit for review"}
+            </button>
+          )}
+          {hasDashboard && (
+            <button
+              onClick={() => navigate("/hostel/dashboard", { replace: true })}
+              className="rounded-xl bg-[#ff6a00] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#e65f00]"
+            >
+              Back to dashboard
             </button>
           )}
           <button

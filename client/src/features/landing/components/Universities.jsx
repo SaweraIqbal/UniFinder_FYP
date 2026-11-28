@@ -1,10 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import {
-  FiMapPin,
-  FiHeart,
-  FiChevronLeft,
-  FiChevronRight,
-} from "react-icons/fi";
+import { MapPin, Heart, ChevronLeft, ChevronRight } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { listUniversities } from "../../university/api/university";
 import { API } from "../../../shared/api/client";
@@ -75,7 +70,7 @@ function UniversityCard({ uni, isFav, onToggleFav, onExplore }) {
           className="absolute bottom-2.5 right-2.5 w-8 h-8 rounded-full bg-white/90 backdrop-blur-sm flex items-center justify-center shadow-sm hover:scale-110 transition-all duration-150 active:scale-95 z-10"
           aria-label="Toggle favorite"
         >
-          <FiHeart
+          <Heart
             className={`w-4 h-4 transition-colors ${isFav ? "fill-red-500 text-red-500" : "text-gray-400"
               }`}
           />
@@ -95,7 +90,7 @@ function UniversityCard({ uni, isFav, onToggleFav, onExplore }) {
           <div className="flex items-center justify-between gap-2 text-xs text-slate-500 pt-2 border-t border-slate-100">
 
             <div className="flex items-center gap-1.5 truncate">
-              <FiMapPin className="w-3.5 h-3.5 text-orange-500 shrink-0" />
+          <MapPin className="w-3.5 h-3.5 text-orange-500 shrink-0" />
               <span className="truncate font-medium text-slate-700">
                 {uni.province || uni.city || "Punjab"}
               </span>
@@ -220,14 +215,14 @@ export default function Universities() {
               className="w-9 h-9 rounded-full border border-gray-200 bg-white text-gray-600 flex items-center justify-center hover:bg-gray-50 hover:border-gray-300 transition active:scale-95 shadow-sm"
               aria-label="Scroll left"
             >
-              <FiChevronLeft className="w-4 h-4" />
+              <ChevronLeft className="w-4 h-4" />
             </button>
             <button
               onClick={() => scroll(1)}
               className="w-9 h-9 rounded-full border border-gray-200 bg-white text-gray-600 flex items-center justify-center hover:bg-gray-50 hover:border-gray-300 transition active:scale-95 shadow-sm"
               aria-label="Scroll right"
             >
-              <FiChevronRight className="w-4 h-4" />
+              <ChevronRight className="w-4 h-4" />
             </button>
           </div>
         </div>

@@ -10,7 +10,8 @@ export const NAV_ITEMS = [
   { id: "facilities",        label: "Facilities & Environment", Icon: Waves },
   { id: "gallery",           label: "Gallery",             Icon: Camera },
   { id: "societies",         label: "Societies",           Icon: Users },
-  { id: "hostels",           label: "Hostels",             Icon: HotelIcon },
+  { id: "hostels",           label: "Campus Hostels",      Icon: HotelIcon },
+  { id: "hostel-review",     label: "Hostel Reviews",      Icon: Bell },
 ];
 
 function SidebarNav() {
@@ -46,7 +47,7 @@ function SidebarNav() {
       <nav className="flex-1 px-3 py-4 overflow-y-auto custom-scrollbar space-y-0.5">
         {NAV_ITEMS.map(({ id, label, Icon, badge }) => {
           const isActive = currentPage === id;
-          const itemBadge = badge ?? (id === "hostels" && hostelRequestCount > 0 ? hostelRequestCount : null);
+          const itemBadge = badge ?? (id === "hostel-review" && hostelRequestCount > 0 ? hostelRequestCount : null);
           return (
             <button
               type="button"
@@ -136,7 +137,8 @@ const PAGE_META = {
   "facilities":        { title: "Facilities & Environment", subtitle: "What students will see about campus life." },
   "gallery":           { title: "Campus Gallery",           subtitle: "Students judge your campus by these photos." },
   "societies":         { title: "Societies & Clubs",        subtitle: "Student communities at this campus." },
-  "hostels":           { title: "Hostels",                  subtitle: "Review hostel registration requests for your campus." },
+  "hostels":           { title: "Campus Hostels",           subtitle: "Add and manage hostels listed by your campus. Coordinates enable automatic distance calculation." },
+  "hostel-review":     { title: "Hostel Review Queue",      subtitle: "Review hostel registration requests submitted for your campus." },
   "activity":          { title: "Activity Log",              subtitle: "Full history of all actions taken on this campus." },
 };
 

@@ -12,6 +12,101 @@ const parseJson = (value, fallback) => {
   try { return JSON.parse(value); } catch { return fallback; }
 };
 
+// ---------------------------------------------------------------------------
+// mergeProgramRows
+// ---------------------------------------------------------------------------
+// When a campus has multiple campus_programs rows for the same program
+// (e.g. an Oct-25 seeded row with real fee/eligibility data whose program FK
+// points to an orphaned programs record, alongside a Nov-22 scraped stub with
+// valid FK but empty details), we merge them into one rich record so the
+// comparison page and campus detail page always show complete information.
+//
+// Priority rules (all non-destructive — existing data is never deleted):
+//   1. Group rows by their resolved program name (p.name from LEFT JOIN, or
+//      the program_name column stored on the orphan row itself via original_name).
+//   2. Within each group, pick the row that has the richest details:
+//      a row with fees[] beats a row with only metadata keys.
+//   3. The winning row's details are merged with any supplementary fields from
+//      other rows in the group, so nothing is lost.
+// ---------------------------------------------------------------------------
+const detailRichness = (details) => {
+  if (!details || typeof details !== "object") return 0;
+  let score = 0;
+  if (Array.isArray(details.fees)        && details.fees.length)        score += 10;
+  if (Array.isArray(details.eligibility) && details.eligibility.length) score += 5;
+  if (details.entryTest && details.entryTest !== "None")                 score += 3;
+  if (details.semester_fee > 0)                                          score += 2;
+  if (details.merit && details.merit.length)                             score += 1;
+  return score;
+};
+
+const mergeProgramRows = (rows) => {
+  // Build a map keyed by the canonical display name so duplicates group together
+  const groups = new Map();
+
+  for (const row of rows) {
+    const details = parseJson(row.details, {});
+
+    // Resolve the best available program name:
+    //   - p.name comes from the LEFT JOIN (null when FK is broken)
+    //   - fall back to cp.original_name or a metadata key inside details
+    const programName = row.name
+      || details.original_name
+      || null;
+
+    if (!programName) {
+      // Completely unresolvable row — keep as-is, don't discard it
+      const key = `__orphan__${row.id}`;
+      groups.set(key, [{ ...row, details }]);
+      continue;
+    }
+
+    const degreeType = (row.degree_type || "").toUpperCase();
+    const level      = row.level || "";
+    // Key on name + degree_type + level so e.g. "BS Computer Science" and
+    // "MS Computer Science" are not merged together
+    const key = `${degreeType}|${level}|${programName}`.toLowerCase();
+
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push({ ...row, details });
+  }
+
+  const merged = [];
+
+  for (const group of groups.values()) {
+    if (group.length === 1) {
+      merged.push(group[0]);
+      continue;
+    }
+
+    // Sort: richest details first
+    group.sort((a, b) => detailRichness(b.details) - detailRichness(a.details));
+    const primary   = group[0];
+    const secondary = group.slice(1);
+
+    // Deep-merge: start from primary, fill any missing keys from secondary rows
+    const mergedDetails = { ...primary.details };
+    for (const other of secondary) {
+      for (const [k, v] of Object.entries(other.details)) {
+        if (mergedDetails[k] == null || mergedDetails[k] === "" ||
+            (Array.isArray(mergedDetails[k]) && mergedDetails[k].length === 0)) {
+          mergedDetails[k] = v;
+        }
+      }
+      // Prefer non-null scalar fields from other rows when primary is missing them
+      if (!primary.fee      && other.fee)      primary.fee      = other.fee;
+      if (!primary.duration && other.duration) primary.duration = other.duration;
+      if (!primary.shifts   && other.shifts)   primary.shifts   = other.shifts;
+    }
+
+    merged.push({ ...primary, details: mergedDetails });
+  }
+
+  // Restore original ordering (by name)
+  merged.sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+  return merged;
+};
+
 const SAVE_FIELDS = [
   "name", "campus_type", "city", "province", "address", "description", "why_choose", "students",
   "lat", "lng",
@@ -338,13 +433,12 @@ export const searchCampuses = async (req, res) => {
          p.name          AS program_name,
          p.level         AS program_level,
          p.degree_type,
-         -- Extract numeric semester fee from the details JSON (stored as semester_fee key)
-         CAST(
-           NULLIF(
-             TRIM(JSON_UNQUOTE(JSON_EXTRACT(cp.details, '$.semester_fee'))),
-             'null'
-           ) AS UNSIGNED
-         ) AS fee_numeric,
+         cp.details      AS details_json,
+         -- Handles both seeded data ($.semester_fee) and dashboard data ($.fees[0].amount)
+         CAST(COALESCE(
+           NULLIF(TRIM(JSON_UNQUOTE(JSON_EXTRACT(cp.details, '$.semester_fee'))), 'null'),
+           NULLIF(TRIM(JSON_UNQUOTE(JSON_EXTRACT(cp.details, '$.fees[0].amount'))), 'null')
+         ) AS UNSIGNED) AS fee_numeric,
          cp.shifts       AS shift_label
        FROM campus_programs cp
        JOIN programs p ON p.id = cp.program_id
@@ -375,6 +469,28 @@ export const searchCampuses = async (req, res) => {
 
     const programsByCampus = {};
     const feesByCampus     = {};
+    const minMarksByCampus = {};
+    const entryTestsByCampus = {};
+
+    // Label map: normalise raw dashboard entryTest strings → filter chip labels
+    const ENTRY_TEST_MAP = {
+      "university test":   "University's Own",
+      "university's own":  "University's Own",
+      "universitys own":   "University's Own",
+      "own test":          "University's Own",
+      "nts/nat":           "NTS/NAT",
+      "nat":               "NTS/NAT",
+      "nts":               "NTS/NAT",
+      "sat":               "SAT Accepted",
+      "sat accepted":      "SAT Accepted",
+      "ecat":              "ECAT",
+      "mdcat":             "MDCAT",
+      "etea":              "ETEA",
+      "lat":               "LAT",
+      "none":              "No Test Required",
+      "no test":           "No Test Required",
+      "no test required":  "No Test Required",
+    };
 
     for (const pr of programRows) {
       const cid = pr.campus_id;
@@ -393,6 +509,36 @@ export const searchCampuses = async (req, res) => {
         else {
           feesByCampus[cid].min = Math.min(feesByCampus[cid].min, pr.fee_numeric);
           feesByCampus[cid].max = Math.max(feesByCampus[cid].max, pr.fee_numeric);
+        }
+      }
+
+      // Parse details JSON once per row for marks + entry test extraction
+      let details = null;
+      if (pr.details_json) {
+        try { details = typeof pr.details_json === "object" ? pr.details_json : JSON.parse(pr.details_json); }
+        catch { /* malformed JSON — skip */ }
+      }
+
+      if (details) {
+        // ── Min marks: keep the most lenient (lowest) requirement across all programs
+        const eligibility = Array.isArray(details.eligibility) ? details.eligibility : [];
+        for (const row of eligibility) {
+          const pct = Number(row.minPct);
+          if (pct > 0) {
+            if (minMarksByCampus[cid] === undefined || pct < minMarksByCampus[cid]) {
+              minMarksByCampus[cid] = pct;
+            }
+          }
+        }
+
+        // ── Entry test: normalise to filter chip labels
+        if (!entryTestsByCampus[cid]) entryTestsByCampus[cid] = new Set();
+        const rawTest = (details.entryTest || "").trim();
+        if (!rawTest || rawTest.toLowerCase() === "none") {
+          entryTestsByCampus[cid].add("No Test Required");
+        } else {
+          const normalised = ENTRY_TEST_MAP[rawTest.toLowerCase()] || rawTest;
+          entryTestsByCampus[cid].add(normalised);
         }
       }
     }
@@ -418,11 +564,6 @@ export const searchCampuses = async (req, res) => {
         }
       }
 
-      const entryTestSet = new Set();
-      for (const pr of programs) {
-
-      }
-
       return {
         ...c,
         cover_image:  c.cover_image || coverMap[c.id] || null,
@@ -431,7 +572,8 @@ export const searchCampuses = async (req, res) => {
         fee_max:      fees.max,
         fee:          fees.min,
         shifts,
-        entry_tests:  [],
+        min_marks:    minMarksByCampus[c.id] || 0,
+        entry_tests:  entryTestsByCampus[c.id] ? [...entryTestsByCampus[c.id]] : [],
         scholarship_available: (() => {
           const s = c.scholarships;
           if (!s) return false;
@@ -493,9 +635,9 @@ export const compareCampuses = async (req, res) => {
         `SELECT cp.id, cp.fee, cp.duration, cp.shifts, cp.details,
                 p.name, p.level, p.degree_type
          FROM campus_programs cp
-         JOIN programs p ON p.id = cp.program_id
+         LEFT JOIN programs p ON p.id = cp.program_id
          WHERE cp.campus_id = ? AND cp.status = 'published'
-         ORDER BY p.name`,
+         ORDER BY COALESCE(p.name, ''), cp.created_at ASC`,
         [campusId]
       ),
       q(
@@ -525,10 +667,9 @@ export const compareCampuses = async (req, res) => {
       required_documents: parseJson(rows[0].required_documents, []),
       scholarships: parseJson(rows[0].scholarships, []),
       announcements: parseJson(rows[0].announcements, []),
-      programs: programs.map((p) => ({
-        ...p,
-        details: parseJson(p.details, {}),
-      })),
+      programs: mergeProgramRows(
+        programs.map((p) => ({ ...p, details: parseJson(p.details, {}) }))
+      ),
       images,
       facilities: facility
         ? {
@@ -585,9 +726,9 @@ export const getCampusById = async (req, res) => {
         `SELECT cp.id, cp.fee, cp.duration, cp.shifts, cp.details,
                 p.name, p.level, p.degree_type
          FROM campus_programs cp
-         JOIN programs p ON p.id=cp.program_id
+         LEFT JOIN programs p ON p.id=cp.program_id
          WHERE cp.campus_id=? AND cp.status='published'
-         ORDER BY p.name`,
+         ORDER BY COALESCE(p.name, ''), cp.created_at ASC`,
         [campusId]
       ),
       q(
@@ -610,10 +751,9 @@ export const getCampusById = async (req, res) => {
       required_documents: parseJson(rows[0].required_documents, []),
       scholarships: parseJson(rows[0].scholarships, []),
       announcements: parseJson(rows[0].announcements, []),
-      programs: programs.map((program) => ({
-        ...program,
-        details: parseJson(program.details, {}),
-      })),
+      programs: mergeProgramRows(
+        programs.map((program) => ({ ...program, details: parseJson(program.details, {}) }))
+      ),
       images,
       facilities: facility ? {
         ...facility,

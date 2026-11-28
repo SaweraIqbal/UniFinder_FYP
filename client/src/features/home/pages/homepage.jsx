@@ -17,7 +17,7 @@ import {
   SquareCheck,
   X,
 } from "lucide-react";
-import heroVideo from "../../../assets/video4.mp4";
+const heroVideo = "/video4.mp4";
 import SearchBar from "../../../shared/components/SearchBar";
 import { API } from "../../../shared/api/client";
 import { getProgramHierarchy } from "../../university/api/university";
@@ -1432,7 +1432,18 @@ function CampusGrid({
   };
 
   const handleCompare = () => {
-    navigate("/compare-campuses", { state: { selectedIds, filters } });
+    navigate("/compare-campuses", {
+      state: {
+        selectedIds,
+        filters,
+        selectedPrograms,
+        searchValues: {
+          program:    searchProgram,
+          city:       searchCity,
+          university: searchUniversity,
+        },
+      },
+    });
   };
 
   return (

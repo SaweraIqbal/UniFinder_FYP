@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { FiMapPin, FiCheckCircle, FiHome } from "react-icons/fi";
+import { MapPin, CheckCircle, Home } from "lucide-react";
 import { User, Venus } from "lucide-react";
 import { API, fileUrl } from "../../../shared/api/client";
 
@@ -66,7 +66,7 @@ function HostelCard({ hostel, onViewDetails }) {
           />
         ) : (
           <div className="w-full h-full flex flex-col items-center justify-center gap-2 bg-gradient-to-br from-orange-50 via-slate-50 to-slate-100 text-slate-400">
-            <FiHome size={30} />
+            <Home size={30} />
             <span className="text-[11px] font-medium">Photos coming soon</span>
           </div>
         )}
@@ -102,7 +102,7 @@ function HostelCard({ hostel, onViewDetails }) {
         </h3>
 
         <div className="flex items-center gap-1 text-gray-500 text-xs mb-2">
-          <FiMapPin
+          <MapPin
             className="text-orange-400"
             style={{ width: "12px", height: "12px", flexShrink: 0 }}
           />
@@ -134,7 +134,7 @@ function HostelCard({ hostel, onViewDetails }) {
                 key={idx}
                 className="flex items-center gap-1 bg-gray-50 text-gray-600 text-[10px] font-semibold px-2 py-0.5 rounded-md border border-gray-100 group-hover:border-orange-100 group-hover:bg-orange-50/50 transition-colors duration-200"
               >
-                <FiCheckCircle
+                <CheckCircle
                   className="text-orange-500"
                   style={{ width: "10px", height: "10px" }}
                 />
@@ -265,7 +265,7 @@ export default function Hostels() {
           </div>
         ) : hostels.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-slate-200 bg-white p-10 text-center">
-            <FiHome className="mx-auto mb-3 text-slate-300" size={32} />
+            <Home className="mx-auto mb-3 text-slate-300" size={32} />
             <p className="text-sm font-semibold text-slate-700">
               No approved hostels yet
             </p>
@@ -345,7 +345,7 @@ export default function Hostels() {
                 key={idx}
                 className="flex items-center gap-1.5 text-xs font-semibold text-gray-500"
               >
-                <FiCheckCircle
+                <CheckCircle
                   className="text-orange-500"
                   style={{ width: "14px", height: "14px" }}
                 />

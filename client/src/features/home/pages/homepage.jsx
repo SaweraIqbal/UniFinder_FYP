@@ -92,6 +92,34 @@ function getRiphahCampusImage(campus) {
   return RIPHAH_CAMPUS_IMAGES.find(({ match }) => match.test(campusName))?.image || null;
 }
 
+// Canonical values so data typed in different ways still matches the filter options.
+function canonicalProvince(province, city) {
+  const p = String(province || "").trim().toLowerCase();
+  if (/islamabad|ict|capital/.test(p)) return "Islamabad Capital Territory";
+  if (/^kpk?$|khyber|pakhtunkhwa|nwfp/.test(p)) return "Khyber Pakhtunkhwa";
+  if (/punjab/.test(p)) return "Punjab";
+  if (/sindh|sind/.test(p)) return "Sindh";
+  if (/balochistan|baluchistan/.test(p)) return "Balochistan";
+  if (/azad|ajk|kashmir/.test(p)) return "Azad Jammu & Kashmir";
+  if (/gilgit|^gb$/.test(p)) return "Gilgit-Baltistan";
+  if (p) return province;
+  // No province stored: infer from a few well-known cities
+  if (["Lahore", "Faisalabad", "Multan", "Gujranwala", "Kala Shah Kaku", "Rawalpindi", "Sahiwal", "Sargodha"].includes(city)) return "Punjab";
+  if (city === "Karachi") return "Sindh";
+  if (city === "Islamabad") return "Islamabad Capital Territory";
+  if (city === "Peshawar") return "Khyber Pakhtunkhwa";
+  return "";
+}
+
+function canonicalGender(g) {
+  const v = String(g || "").trim().toLowerCase();
+  if (!v) return "";
+  if (/co-?ed|coeducation|mixed|both/.test(v)) return "Co-Education";
+  if (/women|female|girl/.test(v)) return "Women Only";
+  if (/\bmen\b|male|boy/.test(v)) return "Men Only";
+  return g;
+}
+
 function normalizeLiveCampus(c) {
   const rawType = (c.campus_type || "").trim();
   const isMain =
@@ -138,8 +166,15 @@ function normalizeLiveCampus(c) {
   const rawPrograms = Array.isArray(c.programs) ? c.programs : [];
   const programObjects = rawPrograms.map((p) =>
     typeof p === "string"
-      ? { name: p, level: "", degree_type: "", fee_numeric: 0 }
-      : { name: p.name || "", level: p.level || "", degree_type: p.degree_type || "", fee_numeric: p.fee_numeric || 0 }
+      ? { name: p, level: "", degree_type: "", fee_numeric: 0, min_marks: null, entry_tests: [] }
+      : {
+          name: p.name || "",
+          level: p.level || "",
+          degree_type: p.degree_type || "",
+          fee_numeric: Number(p.fee_numeric) || 0,                       // 0 = unknown
+          min_marks: p.min_marks === null || p.min_marks === undefined ? null : Number(p.min_marks),
+          entry_tests: Array.isArray(p.entry_tests) ? p.entry_tests : [], // [] = unknown
+        }
   );
   // Plain name array for hero search text matching
   const programNames = programObjects.map((p) => p.name).filter(Boolean);
@@ -165,24 +200,25 @@ function normalizeLiveCampus(c) {
     universityName:   c.university_name || c.universityName || "",
     universityId:     c.university_id   || c.universityId   || "",
     city:             c.city            || "",
-    province:         c.province        || "",
+    province:         canonicalProvince(c.province, c.city),
     area:             c.area            || "",
     coverImage:       coverImg,
     cover_image:      coverImg,
     universityType,
     campusCategory:   isMain ? "Main Campus" : normaliseCampusType(rawType),
     admissionStatus,
-    genderType:       c.gender_policy   || c.genderType   || "",
+    genderType:       canonicalGender(c.gender_policy || c.genderType),
     programObjects,   // [{name, level, degree_type, fee_numeric}] -- used by level/program filters
     programs:         programNames,    // plain strings -- used by hero search text match
     feePerSemester:   feeMin,
     fee_min:          feeMin,
     fee_max:          feeMax,
     hostelAvailable:  !!c.hostel_available,
+    hostelGenders:    Array.isArray(c.hostel_genders) ? c.hostel_genders : [], // ["Boys","Girls"]
     scholarshipAvailable: !!(c.scholarship_available || c.scholarships_available),
     shifts,
     entryTests:       Array.isArray(c.entry_tests) ? c.entry_tests : [],
-    minMarksRequired: c.min_marks || c.minMarksRequired || 40,
+    minMarksRequired: Number(c.min_marks) > 0 ? Number(c.min_marks) : null,    // null = unknown
     students:         c.students  || null,
     is_main:          isMain,
   };
@@ -205,7 +241,7 @@ function programMatchesLevel(prog, lvl) {
   }
   if (lvl === "MS / MPhil") {
     if (["ms", "mphil", "ms_mphil"].includes(dbLevel)) return true;
-    const msDegrees = ["ms", "mphil", "mba", "m.sc", "msc", "llm", "mph", "m.ed", "m.arch"];
+    const msDegrees = ["ms", "mphil", "m.phil", "mba", "m.sc", "msc", "llm", "mph", "m.ed", "m.arch"];
     if (msDegrees.includes(degreeType)) return true;
     if (msDegrees.some(d => name.startsWith(d + " "))) return true;
     if (name.includes("master") || name === "mba") return true;
@@ -218,12 +254,14 @@ function programMatchesLevel(prog, lvl) {
     return false;
   }
   if (lvl === "Associate Degree") {
-    if (dbLevel.includes("associate")) return true;
+    if (dbLevel.includes("associate") || dbLevel === "adp") return true;
+    if (degreeType === "adp" || degreeType.includes("associate")) return true;
     if (name.includes("associate degree")) return true;
     return false;
   }
   if (lvl === "Diploma") {
     if (dbLevel.includes("diploma")) return true;
+    if (degreeType.includes("diploma") || degreeType === "pgd") return true;
     if (name.includes("diploma")) return true;
     return false;
   }
@@ -1288,16 +1326,8 @@ function CampusGrid({
         return false;
 
       if (filters.provinces && filters.provinces.length > 0) {
-        const prov =
-          c.province ||
-          (["Lahore", "Faisalabad", "Multan", "Gujranwala", "Kala Shah Kaku"].includes(c.city)
-            ? "Punjab"
-            : c.city === "Karachi"
-            ? "Sindh"
-            : c.city === "Islamabad"
-            ? "Islamabad Capital Territory"
-            : "");
-        if (!filters.provinces.includes(prov)) return false;
+        // c.province is already canonical (see canonicalProvince)
+        if (!filters.provinces.includes(c.province)) return false;
       }
 
       if (filters.cities && filters.cities.length > 0) {
@@ -1340,55 +1370,54 @@ function CampusGrid({
           return false;
       }
 
-      // Marks: show campuses where the required minimum <= student's marks
-      if (filters.minMarks && filters.minMarks > 40) {
-        const req = c.minMarksRequired || 0;
-        if (req > 0 && req > filters.minMarks) return false;
-      }
-
-      // Fee + Program (linked):
-      //   - no program selected  → fee range checked against campus-wide fee_min/fee_max
-      //   - program selected     → fee range checked only within the matched program(s)
-      const minFee = Number(filters.minFee) || 0;
-      const maxFee = Number(filters.maxFee) || 0;
-      const hasFeeFilter     = minFee > 0 || maxFee > 0;
+      // Marks, fee and entry test are checked per PROGRAM:
+      //   - a program is selected → only the matched programs count
+      //   - no program selected   → any program of the campus counts
+      // A campus matches when at least one program passes ALL active checks.
+      // Unknown data (no marks / fee / test stored) never counts as a match
+      // for an active filter, so the results always reflect real data.
+      const marks     = Number(filters.minMarks) || 40;
+      const hasMarks  = marks > 40;               // 40 = slider at its start = off
+      const minFee    = Number(filters.minFee) || 0;
+      const maxFee    = Number(filters.maxFee) || 0;
+      const hasFee    = minFee > 0 || maxFee > 0;
+      const tests     = filters.entryTests || [];
+      const hasTests  = tests.length > 0;
       const hasProgramFilter = selectedPrograms.length > 0;
 
-      if (hasProgramFilter) {
-        const matchedProgs = (c.programObjects || []).filter((prog) =>
-          selectedPrograms.some((sel) => programMatchesToolbarLabel(prog, sel))
-        );
-        if (matchedProgs.length === 0) return false;
+      const candidatePrograms = hasProgramFilter
+        ? (c.programObjects || []).filter((prog) =>
+            selectedPrograms.some((sel) => programMatchesToolbarLabel(prog, sel))
+          )
+        : c.programObjects || [];
 
-        if (hasFeeFilter) {
-          const feeOk = matchedProgs.some((prog) => {
+      if (hasProgramFilter && candidatePrograms.length === 0) return false;
+
+      if (hasMarks || hasFee || hasTests) {
+        const anyProgramPasses = candidatePrograms.some((prog) => {
+          if (hasMarks) {
+            if (prog.min_marks === null || prog.min_marks > marks) return false;
+          }
+          if (hasFee) {
             const fee = prog.fee_numeric || 0;
-            if (fee === 0) return true; // no fee data → don't exclude
+            if (fee === 0) return false;
             if (minFee > 0 && fee < minFee) return false;
             if (maxFee > 0 && fee > maxFee) return false;
-            return true;
-          });
-          if (!feeOk) return false;
-        }
-      } else if (hasFeeFilter) {
-        if (minFee > 0 && c.fee_max < minFee) return false;
-        if (maxFee > 0 && c.fee_min > maxFee) return false;
-      }
-
-      // Entry test
-      if (filters.entryTests && filters.entryTests.length > 0) {
-        if (filters.entryTests.includes("No Test Required")) {
-          // pass if campus has no test data, or explicitly has "No Test Required"
-          const noTest = !c.entryTests || c.entryTests.length === 0 || c.entryTests.includes("No Test Required");
-          if (!noTest) return false;
-        } else if (c.entryTests && c.entryTests.length > 0) {
-          if (!c.entryTests.some((t) => filters.entryTests.includes(t))) return false;
-        }
-        // no entry_tests data yet → don't exclude
+          }
+          if (hasTests) {
+            const progTests = prog.entry_tests || [];
+            if (!progTests.some((t) => tests.includes(t))) return false;
+          }
+          return true;
+        });
+        if (!anyProgramPasses) return false;
       }
 
       if (filters.hostel && filters.hostel !== "any") {
         if (!c.hostelAvailable) return false;
+        // "Boys Hostel" / "Girls Hostel": require a listed hostel of that gender
+        const wanted = filters.hostel.startsWith("Girls") ? "Girls" : "Boys";
+        if (!(c.hostelGenders || []).includes(wanted)) return false;
       }
 
       if (filters.scholarshipAvailable) {
@@ -1403,10 +1432,11 @@ function CampusGrid({
     const list = [...filtered];
     if (sortBy === "alpha")
       list.sort((a, b) => a.campusName.localeCompare(b.campusName));
+    // Campuses without fee data always go last, whichever direction is picked
     if (sortBy === "fee-low")
-      list.sort((a, b) => (a.fee_min || 0) - (b.fee_min || 0));
+      list.sort((a, b) => (a.fee_min || Infinity) - (b.fee_min || Infinity));
     if (sortBy === "fee-high")
-      list.sort((a, b) => (b.fee_min || 0) - (a.fee_min || 0));
+      list.sort((a, b) => (b.fee_min || -Infinity) - (a.fee_min || -Infinity));
     return list;
   }, [filtered, sortBy]);
 

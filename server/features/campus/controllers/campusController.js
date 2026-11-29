@@ -1,4 +1,5 @@
 import { v4 as uuidv4 } from "uuid";
+import { programFilterValues } from "../../../shared/utils/programFilters.js";
 import process from "node:process";
 import db from "../../../shared/db.js";
 import { evaluateHostelCompletion } from "../../hostel/hostelCompleteness.js";
@@ -434,11 +435,7 @@ export const searchCampuses = async (req, res) => {
          p.level         AS program_level,
          p.degree_type,
          cp.details      AS details_json,
-         -- Handles both seeded data ($.semester_fee) and dashboard data ($.fees[0].amount)
-         CAST(COALESCE(
-           NULLIF(TRIM(JSON_UNQUOTE(JSON_EXTRACT(cp.details, '$.semester_fee'))), 'null'),
-           NULLIF(TRIM(JSON_UNQUOTE(JSON_EXTRACT(cp.details, '$.fees[0].amount'))), 'null')
-         ) AS UNSIGNED) AS fee_numeric,
+         cp.fee          AS fee_text,
          cp.shifts       AS shift_label
        FROM campus_programs cp
        JOIN programs p ON p.id = cp.program_id
@@ -467,79 +464,63 @@ export const searchCampuses = async (req, res) => {
       }
     }
 
+    // Hostel genders per campus (live campus hostels), normalised to "Boys" / "Girls"
+    const hostelRows = await q(
+      `SELECT campus_id, gender
+       FROM campus_hostels
+       WHERE campus_id IN (${placeholders}) AND status = 'live'`,
+      campusIds
+    );
+    const hostelGendersByCampus = {};
+    for (const h of hostelRows) {
+      const g = String(h.gender || "").toLowerCase();
+      const labels = /mixed|co-?ed|both/.test(g) ? ["Boys", "Girls"]
+        : /girl|female|women/.test(g) ? ["Girls"]
+        : /boy|male|\bmen\b/.test(g) ? ["Boys"]
+        : [];
+      if (!labels.length) continue;
+      if (!hostelGendersByCampus[h.campus_id]) hostelGendersByCampus[h.campus_id] = new Set();
+      for (const label of labels) hostelGendersByCampus[h.campus_id].add(label);
+    }
+
     const programsByCampus = {};
     const feesByCampus     = {};
     const minMarksByCampus = {};
     const entryTestsByCampus = {};
 
-    // Label map: normalise raw dashboard entryTest strings → filter chip labels
-    const ENTRY_TEST_MAP = {
-      "university test":   "University's Own",
-      "university's own":  "University's Own",
-      "universitys own":   "University's Own",
-      "own test":          "University's Own",
-      "nts/nat":           "NTS/NAT",
-      "nat":               "NTS/NAT",
-      "nts":               "NTS/NAT",
-      "sat":               "SAT Accepted",
-      "sat accepted":      "SAT Accepted",
-      "ecat":              "ECAT",
-      "mdcat":             "MDCAT",
-      "etea":              "ETEA",
-      "lat":               "LAT",
-      "none":              "No Test Required",
-      "no test":           "No Test Required",
-      "no test required":  "No Test Required",
-    };
-
     for (const pr of programRows) {
       const cid = pr.campus_id;
+
+      // One normaliser for all 3 details formats (bulk import, dashboard, empty)
+      const { semester_fee, min_marks, entry_tests } = programFilterValues(pr.details_json, pr.fee_text);
 
       if (!programsByCampus[cid]) programsByCampus[cid] = [];
       programsByCampus[cid].push({
         name:        pr.program_name,
         level:       pr.program_level,
         degree_type: pr.degree_type,
-        fee_numeric: pr.fee_numeric || 0,
+        fee_numeric: semester_fee || 0,
+        min_marks:   min_marks,          // null = unknown
+        entry_tests: entry_tests || [],  // [] = unknown
         shift_label: pr.shift_label,
       });
 
-      if (pr.fee_numeric > 0) {
-        if (!feesByCampus[cid]) feesByCampus[cid] = { min: pr.fee_numeric, max: pr.fee_numeric };
+      if (semester_fee) {
+        if (!feesByCampus[cid]) feesByCampus[cid] = { min: semester_fee, max: semester_fee };
         else {
-          feesByCampus[cid].min = Math.min(feesByCampus[cid].min, pr.fee_numeric);
-          feesByCampus[cid].max = Math.max(feesByCampus[cid].max, pr.fee_numeric);
+          feesByCampus[cid].min = Math.min(feesByCampus[cid].min, semester_fee);
+          feesByCampus[cid].max = Math.max(feesByCampus[cid].max, semester_fee);
         }
       }
 
-      // Parse details JSON once per row for marks + entry test extraction
-      let details = null;
-      if (pr.details_json) {
-        try { details = typeof pr.details_json === "object" ? pr.details_json : JSON.parse(pr.details_json); }
-        catch { /* malformed JSON — skip */ }
+      // Most lenient (lowest) requirement across the campus's programs
+      if (min_marks !== null && (minMarksByCampus[cid] === undefined || min_marks < minMarksByCampus[cid])) {
+        minMarksByCampus[cid] = min_marks;
       }
 
-      if (details) {
-        // ── Min marks: keep the most lenient (lowest) requirement across all programs
-        const eligibility = Array.isArray(details.eligibility) ? details.eligibility : [];
-        for (const row of eligibility) {
-          const pct = Number(row.minPct);
-          if (pct > 0) {
-            if (minMarksByCampus[cid] === undefined || pct < minMarksByCampus[cid]) {
-              minMarksByCampus[cid] = pct;
-            }
-          }
-        }
-
-        // ── Entry test: normalise to filter chip labels
+      if (entry_tests) {
         if (!entryTestsByCampus[cid]) entryTestsByCampus[cid] = new Set();
-        const rawTest = (details.entryTest || "").trim();
-        if (!rawTest || rawTest.toLowerCase() === "none") {
-          entryTestsByCampus[cid].add("No Test Required");
-        } else {
-          const normalised = ENTRY_TEST_MAP[rawTest.toLowerCase()] || rawTest;
-          entryTestsByCampus[cid].add(normalised);
-        }
+        for (const t of entry_tests) entryTestsByCampus[cid].add(t);
       }
     }
 
@@ -572,8 +553,9 @@ export const searchCampuses = async (req, res) => {
         fee_max:      fees.max,
         fee:          fees.min,
         shifts,
-        min_marks:    minMarksByCampus[c.id] || 0,
+        min_marks:    minMarksByCampus[c.id] ?? 0,   // 0 = unknown (kept for compatibility)
         entry_tests:  entryTestsByCampus[c.id] ? [...entryTestsByCampus[c.id]] : [],
+        hostel_genders: hostelGendersByCampus[c.id] ? [...hostelGendersByCampus[c.id]] : [],
         scholarship_available: (() => {
           const s = c.scholarships;
           if (!s) return false;

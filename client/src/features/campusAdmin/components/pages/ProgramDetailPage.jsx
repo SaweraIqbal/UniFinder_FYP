@@ -34,6 +34,28 @@ const EMPTY_ELIGIBILITY = [];
 const EMPTY_MERIT       = [];
 const EMPTY_FEES        = [];
 
+// Same labels as the homepage "Entry Test" filter, so saved values filter correctly.
+const ENTRY_TEST_OPTIONS = [
+  "No Test Required", "ECAT", "MDCAT", "ETEA", "NTS/NAT", "LAT",
+  "University's Own", "SAT Accepted", "Other",
+];
+// Older dashboard values → current labels
+const LEGACY_ENTRY_TEST = {
+  "None": "No Test Required",
+  "NTS-NAT": "NTS/NAT",
+  "University's Own Test": "University's Own",
+};
+
+// The fee saved in campus_programs.fee: the per-semester tuition row, not just the first row.
+function tuitionPerSemester(fees) {
+  const rows = (fees || []).filter((f) => f && String(f.amount ?? "").trim() !== "");
+  const perSem = rows.filter((f) => /semester/i.test(String(f.frequency || "")));
+  const pick = perSem.find((f) => /tuition/i.test(String(f.head || ""))) || perSem[0] || rows[0];
+  if (!pick) return null;
+  const digits = String(pick.amount).replace(/[^0-9.]/g, "");
+  return digits || null;
+}
+
 export default function ProgramDetailPage({ program, onBack }) {
   const [busy,    setBusy]    = useState(false);
   const [saved,   setSaved]   = useState(false);
@@ -46,7 +68,7 @@ export default function ProgramDetailPage({ program, onBack }) {
 
   const [eligibility, setEligibility] = useState(EMPTY_ELIGIBILITY);
 
-  const [entryTest, setEntryTest] = useState("None");
+  const [entryTest, setEntryTest] = useState("No Test Required");
   const [testBody,  setTestBody]  = useState("");
   const [testNote,  setTestNote]  = useState("");
 
@@ -69,7 +91,7 @@ export default function ProgramDetailPage({ program, onBack }) {
         if (d.contact !== undefined) setContact(d.contact ?? "");
         if (data.duration !== undefined) setDuration(data.duration ?? "");
         if (Array.isArray(d.eligibility)) setEligibility(d.eligibility);
-        if (d.entryTest  !== undefined) setEntryTest(d.entryTest  ?? "None");
+        if (d.entryTest  !== undefined) setEntryTest(LEGACY_ENTRY_TEST[d.entryTest] ?? d.entryTest ?? "No Test Required");
         if (d.testBody   !== undefined) setTestBody(d.testBody    ?? "");
         if (d.testNote   !== undefined) setTestNote(d.testNote    ?? "");
         if (d.interviewOn   !== undefined) setInterviewOn(!!d.interviewOn);
@@ -108,7 +130,7 @@ export default function ProgramDetailPage({ program, onBack }) {
     const { ok } = await saveCampusProgramDetail(program.id, {
       shifts: activeShifts,
       duration: duration.trim() || null,
-      fee: fees[0]?.amount ? fees[0].amount.replace(/,/g, "") : null,
+      fee: tuitionPerSemester(fees),
       details,
     });
     setBusy(false);
@@ -210,7 +232,8 @@ export default function ProgramDetailPage({ program, onBack }) {
         <SectionTitle number="3" title="Entry Test" />
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <FormSelect label="Test Type" value={entryTest} onChange={(e) => setEntryTest(e.target.value)}>
-            {["None","ECAT","MDCAT","NTS-NAT","University's Own Test","Other"].map((o) => <option key={o}>{o}</option>)}
+            {/* Keep an imported free-text value visible until the campus picks a label */}
+            {(ENTRY_TEST_OPTIONS.includes(entryTest) ? ENTRY_TEST_OPTIONS : [entryTest, ...ENTRY_TEST_OPTIONS]).map((o) => <option key={o}>{o}</option>)}
           </FormSelect>
           <FormInput label="Conducting Body" value={testBody} onChange={(e) => setTestBody(e.target.value)} />
           <FormTextarea label="Note" value={testNote} onChange={(e) => setTestNote(e.target.value)} rows={2} className="sm:col-span-2" />

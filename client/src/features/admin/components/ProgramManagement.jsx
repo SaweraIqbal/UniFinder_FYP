@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight, ChevronDown, Search, RefreshCw } from "lucide-react";
-import { useToast, ToastContainer } from "./Toast.jsx";
-import { adminListPrograms } from "../../auth/api/verification.js";
+import { toast } from "react-toastify";
+import { adminListPrograms } from "../api/admin.js";
 
 const LEVELS = ["Undergraduate", "MS", "MPhil", "PhD", "ADP", "Diploma"];
 
@@ -36,7 +36,6 @@ export default function ProgramManagement() {
   const [search,      setSearch]      = useState("");
   const [levelFilter, setLevelFilter] = useState("");
   const [expandedId,  setExpandedId]  = useState(null);
-  const { toasts, showToast, removeToast } = useToast();
   const LIMIT = 25;
 
   const load = useCallback(async () => {
@@ -48,9 +47,9 @@ export default function ProgramManagement() {
       setPrograms(data.programs || []);
       setTotal(data.total || 0);
       setPages(data.pages || 1);
-    } catch (e) { showToast("error", e.message); }
+    } catch (e) { toast.error(e.message); }
     finally { setLoading(false); }
-  }, [levelFilter, search, page, showToast]);
+  }, [levelFilter, search, page]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -61,7 +60,6 @@ export default function ProgramManagement() {
 
   return (
     <div className="space-y-5">
-      <ToastContainer toasts={toasts} onRemove={removeToast} />
 
       <div>
         <h1 className="text-2xl sm:text-3xl font-bold text-slate-800">Program Management</h1>

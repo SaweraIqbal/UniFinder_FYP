@@ -1,7 +1,6 @@
-import { useMemo, useRef, useEffect, useState } from "react";
+import { useRef, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ChevronLeft, ChevronRight, Home, MapPin } from "lucide-react";
-import { getCampusesForUniversity } from "../../../shared/data/campuses";
+import { ChevronLeft, ChevronRight, Home, MapPin, WifiOff } from "lucide-react";
 import { API } from "../../../shared/api/client";
 
 const CAMPUS_DEFAULT_IMAGE =
@@ -152,33 +151,32 @@ export default function UniversityCampuses({ universityId }) {
   const navigate = useNavigate();
   const trackRef = useRef(null);
 
-  const staticCampuses = useMemo(
-    () => getCampusesForUniversity(universityId || "ucp"),
-    [universityId]
-  );
-
-  const [liveCampuses, setLiveCampuses] = useState(null);
-  const [fetched,      setFetched]      = useState(false);
+  const [campuses,  setCampuses]  = useState([]);
+  const [fetched,   setFetched]   = useState(false);
+  const [apiError,  setApiError]  = useState(false);
 
   useEffect(() => {
     if (!universityId) return;
-    setLiveCampuses(null);
+    setCampuses([]);
     setFetched(false);
+    setApiError(false);
 
     fetch(`${API}/api/campuses/university/${encodeURIComponent(universityId)}`)
-      .then((r) => (r.ok ? r.json() : []))
+      .then((r) => {
+        if (!r.ok) throw new Error("non-ok");
+        return r.json();
+      })
       .then((data) => {
-        setLiveCampuses(Array.isArray(data) ? data : []);
+        setCampuses(Array.isArray(data) ? data : []);
         setFetched(true);
       })
       .catch(() => {
-        setLiveCampuses([]);
+        setApiError(true);
         setFetched(true);
       });
   }, [universityId]);
 
   const normalizeLive = (c) => {
-
     const type = (c.campus_type || "").toLowerCase();
     const isMain =
       c.is_main === 1 || c.is_main === true ||
@@ -194,18 +192,30 @@ export default function UniversityCampuses({ universityId }) {
       name:        c.name || c.campusName || "Campus",
       cover_image: coverImg,
       is_main:     isMain,
-
       campus_type: isMain ? "Main Campus" : (c.campus_type || "City Campus"),
     };
   };
 
-  const campuses =
-    liveCampuses && liveCampuses.length > 0
-      ? liveCampuses.map(normalizeLive)
-      : staticCampuses;
+  const displayCampuses = campuses.map(normalizeLive);
 
-  if (fetched && campuses.length === 0) {
+  if (!fetched) return null;
 
+  if (apiError) {
+    return (
+      <section className="py-12 bg-gray-50" aria-label="Explore campuses">
+        <div className="max-w-7xl mx-auto px-6">
+          <h2 className="text-2xl font-bold text-gray-800 mb-4">Explore Our Campuses</h2>
+          <div className="bg-white border border-dashed border-red-200 rounded-2xl py-14 flex flex-col items-center justify-center text-center gap-2">
+            <WifiOff size={40} strokeWidth={1.5} color="#ef4444" aria-hidden="true" />
+            <p className="text-red-500 text-sm font-semibold mt-1">Service Unavailable</p>
+            <p className="text-slate-400 text-xs">Unable to load campus data. Please try again later.</p>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  if (fetched && displayCampuses.length === 0) {
     return (
       <section className="py-12 bg-gray-50" aria-label="Explore campuses">
         <div className="max-w-7xl mx-auto px-6">
@@ -218,7 +228,6 @@ export default function UniversityCampuses({ universityId }) {
       </section>
     );
   }
-  if (!fetched && campuses.length === 0) return null;
 
   const scroll = (direction) => {
     if (trackRef.current) {
@@ -264,7 +273,7 @@ export default function UniversityCampuses({ universityId }) {
         ref={trackRef}
         className="flex gap-3.5 overflow-x-auto px-6 pb-4 [scroll-snap-type:x_mandatory] [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
       >
-        {campuses.map((campus) => (
+        {displayCampuses.map((campus) => (
           <CampusCard
             key={campus.id}
             campus={campus}

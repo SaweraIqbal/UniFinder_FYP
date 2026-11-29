@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { ArrowUp } from "lucide-react";
-import heroVideo from "/video3.mp4";
+const heroVideo = "/video3.mp4";
 import SearchBar from "../../../shared/components/SearchBar";
 import StatsSection from "../components/StatsSection";
 import Features from "../components/Features";

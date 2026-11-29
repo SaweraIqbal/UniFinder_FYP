@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { Search, RefreshCw, ChevronLeft, ChevronRight, X } from "lucide-react";
 import Modal from "./Modal.jsx";
-import { useToast, ToastContainer } from "./Toast.jsx";
-import { adminListUniversities } from "../../auth/api/verification.js";
+import { toast } from "react-toastify";
+import { adminListUniversities } from "../api/admin.js";
 import { API } from "../../../shared/api/client.js";
 
 const CLAIM_STYLES = {
@@ -47,7 +47,6 @@ export default function UniversityProfiles() {
   const [typeFilter,   setTypeFilter]   = useState("");
   const [claimedFilter,setClaimedFilter]= useState("");
   const [selectedId,   setSelectedId]   = useState(null);
-  const { toasts, showToast, removeToast } = useToast();
   const LIMIT = 25;
 
   const load = useCallback(async () => {
@@ -62,11 +61,11 @@ export default function UniversityProfiles() {
       setTotal(data.total || 0);
       setPages(data.pages || 1);
     } catch (e) {
-      showToast("error", e.message);
+      toast.error(e.message);
     } finally {
       setLoading(false);
     }
-  }, [search, typeFilter, claimedFilter, page, showToast]);
+  }, [search, typeFilter, claimedFilter, page]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -83,7 +82,6 @@ export default function UniversityProfiles() {
 
   return (
     <div className="space-y-5">
-      <ToastContainer toasts={toasts} onRemove={removeToast} />
 
       <div>
         <h1 className="text-2xl sm:text-3xl font-bold text-slate-800">University Profiles</h1>

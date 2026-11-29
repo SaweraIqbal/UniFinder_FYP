@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Search, RefreshCw, ChevronLeft, ChevronRight } from "lucide-react";
-import { useToast, ToastContainer } from "./Toast.jsx";
-import { adminListActivity } from "../../auth/api/verification.js";
+import { toast } from "react-toastify";
+import { adminListActivity } from "../api/admin.js";
 
 const ACTION_CONFIG = {
   profile_updated:             { dot: "bg-blue-500",   text: "text-blue-700",  bg: "bg-blue-50",   label: "Profile Updated" },
@@ -43,9 +43,7 @@ export default function ActivityLog() {
   const [page,        setPage]        = useState(1);
   const [loading,     setLoading]     = useState(false);
   const [searchInput, setSearchInput] = useState("");
-  const [search,      setSearch]      = useState("");
-  const { toasts, showToast, removeToast } = useToast();
-  const LIMIT = 25;
+  const [search,      setSearch]      = useState("");  const LIMIT = 25;
 
   const load = useCallback(async () => {
     if (!sessionStorage.getItem("token")) return;
@@ -56,9 +54,9 @@ export default function ActivityLog() {
       setActivities(data.activities || []);
       setTotal(data.total || 0);
       setPages(data.pages || 1);
-    } catch (e) { showToast("error", e.message); }
+    } catch (e) { toast.error(e.message); }
     finally { setLoading(false); }
-  }, [page, showToast]);
+  }, [page]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -71,7 +69,6 @@ export default function ActivityLog() {
 
   return (
     <div className="space-y-5">
-      <ToastContainer toasts={toasts} onRemove={removeToast} />
 
       <div>
         <h1 className="text-2xl sm:text-3xl font-bold text-slate-800">Activity Log</h1>

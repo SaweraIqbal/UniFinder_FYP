@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight, RefreshCw } from "lucide-react";
 import Modal from "./Modal.jsx";
-import { useToast, ToastContainer } from "./Toast.jsx";
+import { toast } from "react-toastify";
 import {
   adminListProgramRequests,
   adminApproveProgramRequest,
   adminRejectProgramRequest,
-} from "../../auth/api/verification.js";
+} from "../api/admin.js";
 
 const LEVEL_COLORS = {
   Undergraduate: "bg-blue-50 text-blue-700",

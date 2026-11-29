@@ -16,8 +16,6 @@ import {
 } from "lucide-react";
 import { CAMPUS_DEFAULT_IMAGE, getCampusDetail } from "../api/campus";
 import { fileUrl } from "../../../shared/api/client";
-import { getCampusById } from "../../../shared/data/campuses";
-import { findUniversity } from "../../../shared/data/universities";
 import { sectorLabel } from "../../../shared/components/heroSection";
 import ProgramsOffered from "../components/ProgramsOffered";
 import CampusTransport from "../components/CampusTransport";
@@ -60,7 +58,6 @@ function toPageCampus(raw) {
       accent: i % 2 ? "blue" : "orange",
     };
   });
-  const uni = raw.universityId ? findUniversity(raw.universityId) : null;
   return {
     ...raw,
     name: raw.campusName || raw.name,
@@ -71,10 +68,10 @@ function toPageCampus(raw) {
       : raw.cover_image || raw.coverImage
         ? [{ image_url: raw.cover_image || raw.coverImage }]
         : [],
-    hec_rank: raw.hec_rank ?? raw.hecRank ?? uni?.hec_rank,
-    sector: raw.sector ?? uni?.sector ?? raw.universityType,
-    university_employment_rate: raw.university_employment_rate ?? uni?.employment_rate,
-    established: raw.established ?? raw.university_established_year ?? uni?.established_year,
+    hec_rank: raw.hec_rank ?? raw.hecRank ?? null,
+    sector: raw.sector ?? raw.universityType ?? null,
+    university_employment_rate: raw.university_employment_rate ?? null,
+    established: raw.established ?? raw.university_established_year ?? null,
   };
 }
 function mediaUrl(url) {
@@ -958,8 +955,9 @@ export default function CampusDetailPage() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const id = params.get("id");
-  const [campus, setCampus] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [campus,    setCampus]    = useState(null);
+  const [loading,   setLoading]   = useState(true);
+  const [apiError,  setApiError]  = useState(false);
   const [activeTab, setActiveTab] = useState(() =>
     params.get("tab") === "societies" ? "societies" : "overview"
   );
@@ -971,17 +969,19 @@ export default function CampusDetailPage() {
       return;
     }
 
-    const staticRaw = getCampusById(id);
     let active = true;
     let latestRequest = 0;
+
     const loadCampus = (showLoading = false) => {
       const requestId = ++latestRequest;
       if (showLoading) setLoading(true);
+      setApiError(false);
+
       getCampusDetail(id)
         .then((liveRaw) => {
           if (!active || requestId !== latestRequest) return;
           if (!liveRaw) {
-            setCampus(staticRaw ? toPageCampus(staticRaw) : null);
+            setCampus(null);
             return;
           }
           const normalised = {
@@ -989,16 +989,14 @@ export default function CampusDetailPage() {
             campusName:     liveRaw.name || liveRaw.campusName,
             universityName: liveRaw.university_name,
             universityId:   liveRaw.university_id,
-            programs:       Array.isArray(liveRaw.programs)
-              ? liveRaw.programs
-              : [],
+            programs:       Array.isArray(liveRaw.programs) ? liveRaw.programs : [],
             coverImage:     liveRaw.cover_image || liveRaw.university_banner || null,
           };
           setCampus(toPageCampus(normalised));
         })
         .catch(() => {
           if (active && requestId === latestRequest) {
-            setCampus(staticRaw ? toPageCampus(staticRaw) : null);
+            setApiError(true);
           }
         })
         .finally(() => {
@@ -1018,6 +1016,37 @@ export default function CampusDetailPage() {
       document.removeEventListener("visibilitychange", refreshWhenVisible);
     };
   }, [id]);
+
+  if (loading) {
+    return (
+      <div className="min-h-[60vh] flex items-center justify-center">
+        <div className="flex flex-col items-center gap-3">
+          <div className="w-10 h-10 border-2 border-orange-500 border-t-transparent rounded-full animate-spin" />
+          <p className="text-sm text-gray-400">Loading campus...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (apiError) {
+    return (
+      <div className="min-h-[60vh] flex flex-col items-center justify-center text-center px-6 gap-4">
+        <div className="w-20 h-20 rounded-2xl bg-red-50 flex items-center justify-center mb-4">
+          <ImageIcon size={36} strokeWidth={1.5} color="#ef4444" />
+        </div>
+        <h2 className="text-lg font-semibold text-gray-700">Service Unavailable</h2>
+        <p className="text-sm text-gray-400 max-w-xs">
+          Unable to reach the server. Please check your connection and try again.
+        </p>
+        <button
+          onClick={() => navigate(-1)}
+          className="text-sm font-semibold text-orange-500 hover:text-orange-600 flex items-center gap-1.5 transition-colors"
+        >
+          <IconArrowLeft /> Go back
+        </button>
+      </div>
+    );
+  }
 
   if (loading) {
     return (

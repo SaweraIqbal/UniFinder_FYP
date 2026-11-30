@@ -160,11 +160,11 @@ export default function Navbar() {
                       I am a...
                     </p>
                     {[
-                      { emoji: "🎓", label: "Student", sub: "Find universities & hostels", path: "/signup/student" },
-                      { emoji: "🏫", label: "University", sub: "Register your university", path: "/signup/university" },
-                      { emoji: "🏛️", label: "Campus", sub: "Register a university campus", path: "/signup/campus" },
-                      { emoji: "🏫", label: "Campus Hostel", sub: "Register a campus hostel", path: "/signup/campus_hostel" },
-                      { emoji: "🏠", label: "Independent Hostel", sub: "Register a private hostel", path: "/signup/hostel" },
+                      { emoji: "", label: "Student", sub: "Find universities & hostels", path: "/signup/student" },
+                      { emoji: "", label: "University", sub: "Register your university", path: "/signup/university" },
+                      { emoji: "", label: "Campus", sub: "Register a university campus", path: "/signup/campus" },
+                      { emoji: "", label: "Campus Hostel", sub: "Register a campus hostel", path: "/signup/campus_hostel" },
+                      { emoji: "", label: "Independent Hostel", sub: "Register a private hostel", path: "/signup/hostel" },
                     ].map(({ emoji, label, sub, path }, i, arr) => (
                       <div key={path}>
                         <button
@@ -224,11 +224,11 @@ export default function Navbar() {
               </button>
               <p className="text-xs text-gray-400 px-1 pt-1 uppercase tracking-wider">Sign Up as...</p>
               {[
-                { emoji: "??", label: "Student", path: "/signup/student" },
-                { emoji: "??", label: "University", path: "/signup/university" },
-                { emoji: "???", label: "Campus", path: "/signup/campus" },
-                { emoji: "🏫", label: "Campus Hostel", path: "/signup/campus_hostel" },
-                { emoji: "🏠", label: "Independent Hostel", path: "/signup/hostel" },
+                { emoji: "", label: "Student", path: "/signup/student" },
+                { emoji: "", label: "University", path: "/signup/university" },
+                { emoji: "", label: "Campus", path: "/signup/campus" },
+                { emoji: "", label: "Campus Hostel", path: "/signup/campus_hostel" },
+                { emoji: "", label: "Independent Hostel", path: "/signup/hostel" },
               ].map(({ emoji, label, path }) => (
                 <button
                   key={path}

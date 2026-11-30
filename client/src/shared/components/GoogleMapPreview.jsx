@@ -3,14 +3,7 @@ const DEFAULT_LNG = 69.3451;
 
 const KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY || "";
 
-/**
- * Renders a read-only Google Maps Embed iframe.
- *
- * When VITE_GOOGLE_MAPS_API_KEY is set it uses the Maps Embed API
- * (maps.googleapis.com) which removes the "for development purposes only"
- * watermark. When the key is absent it falls back to the free embed URL so
- * the map still renders (with the watermark).
- */
+
 export default function GoogleMapPreview({
   lat,
   lng,

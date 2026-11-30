@@ -285,89 +285,137 @@ function MobileCityField({ value, onChange, setActiveDropdown, isOpen, onOpen, h
   );
 }
 
-/* --- Desktop dropdown field — used for University ------------------------- */
-function DropdownField({ label, value, options, isOpen, onToggle, onSelect, setActiveDropdown, borderClass }) {
+/* --- Desktop University field — type-to-filter, same pattern as CityField -- */
+function UniversityField({ value, options, onChange, isOpen, onOpen, setActiveDropdown, borderClass }) {
+  const inputRef = useRef(null);
+
+  const q = value.trim().toLowerCase();
+  const filtered = q
+    ? options.filter((u) => u.toLowerCase().includes(q))
+    : options;
+
+  const handleSelect = (uni) => {
+    onChange(uni);
+    setActiveDropdown(null);
+    inputRef.current?.blur();
+  };
+
+  const handleClear = (e) => {
+    e.stopPropagation();
+    onChange("");
+    setActiveDropdown(null);
+  };
+
   return (
     <div className={`flex-1 relative ${borderClass}`}>
-      <div onClick={onToggle}
-        className={`w-full h-full px-5 py-2.5 flex justify-between items-center cursor-pointer transition-colors duration-200 rounded-full ${
-          isOpen ? "bg-gray-50 shadow-sm" : "hover:bg-gray-50"
-        }`}>
-        <div className="flex flex-col items-start min-w-0">
-          <span className={`text-[10px] font-bold uppercase tracking-wider mb-0.5 transition-colors ${isOpen ? "text-orange-500" : "text-gray-400"}`}>
-            {label}
-          </span>
-          <span className={`text-sm truncate ${value ? "text-gray-900 font-medium" : "text-gray-500"}`}>
-            {value || `Select ${label}`}
-          </span>
+      <div className="w-full h-full px-5 py-2.5 flex flex-col items-start justify-center">
+        <span className={`text-[10px] font-bold uppercase tracking-wider mb-0.5 transition-colors ${isOpen ? "text-orange-500" : "text-gray-400"}`}>
+          University
+        </span>
+        <div className="flex items-center w-full gap-1">
+          <input
+            ref={inputRef}
+            type="text"
+            value={value}
+            onChange={(e) => { onChange(e.target.value); onOpen(); }}
+            onFocus={onOpen}
+            placeholder="Type to search…"
+            className="flex-1 text-sm text-gray-900 placeholder:text-gray-400 bg-transparent outline-none min-w-0"
+          />
+          {value ? (
+            <button type="button" onClick={handleClear}
+              className="text-gray-300 hover:text-gray-500 transition-colors shrink-0">
+              <X className="w-3.5 h-3.5" />
+            </button>
+          ) : (
+            <ChevronIcon isOpen={isOpen} />
+          )}
         </div>
-        <ChevronIcon isOpen={isOpen} />
       </div>
 
       {isOpen && (
         <>
           <div className="absolute top-full left-0 right-0 h-2 z-10" />
-          <ul className="absolute w-full min-w-[180px] left-0 top-[calc(100%+0.25rem)] bg-white border border-gray-100 rounded-2xl shadow-2xl shadow-black/10 z-50 overflow-hidden max-h-72 overflow-y-auto">
-            {options.length === 0 ? (
-              <li className="px-5 py-3 text-sm text-gray-400 cursor-default">No options available</li>
-            ) : (
-              options.map((option, i) => (
-                <li key={i}
-                  onClick={(e) => { e.stopPropagation(); onSelect(option); setActiveDropdown(null); }}
-                  className={`px-5 py-2.5 cursor-pointer transition-all duration-150 text-sm flex items-center justify-between border-b border-gray-50 last:border-0 ${
-                    value === option
-                      ? "bg-orange-50 text-orange-600 font-semibold"
-                      : "text-gray-700 hover:bg-orange-50/50 hover:text-orange-600 hover:pl-6"
-                  }`}>
-                  <span>{option}</span>
-                  {value === option && <CheckIcon />}
-                </li>
-              ))
-            )}
-          </ul>
+          <div className="absolute w-full min-w-[260px] left-0 top-[calc(100%+0.25rem)] bg-white border border-gray-100 rounded-2xl shadow-2xl shadow-black/10 z-50 overflow-hidden">
+            <ul className="max-h-64 overflow-y-auto [scrollbar-width:thin]">
+              {filtered.length === 0 ? (
+                <li className="px-5 py-3 text-sm text-gray-400 text-center">No universities found</li>
+              ) : (
+                filtered.map((opt, i) => (
+                  <li key={i}
+                    onMouseDown={(e) => { e.preventDefault(); handleSelect(opt); }}
+                    className={`px-5 py-2.5 cursor-pointer text-sm flex items-center justify-between border-b border-gray-50 last:border-0 transition-colors ${
+                      value === opt
+                        ? "bg-orange-50 text-orange-600 font-semibold"
+                        : "text-gray-700 hover:bg-orange-50/60 hover:text-orange-600"
+                    }`}>
+                    <span>{opt}</span>
+                    {value === opt && <CheckIcon />}
+                  </li>
+                ))
+              )}
+            </ul>
+          </div>
         </>
       )}
     </div>
   );
 }
 
-/* --- Mobile dropdown field — used for University -------------------------- */
-function MobileDropdownField({ label, value, options, isOpen, onToggle, onSelect, setActiveDropdown, hasBorder }) {
+/* --- Mobile University field — same inline type-to-filter ----------------- */
+function MobileUniversityField({ value, options, onChange, isOpen, onOpen, setActiveDropdown, hasBorder }) {
+  const inputRef = useRef(null);
+
+  const q = value.trim().toLowerCase();
+  const filtered = q
+    ? options.filter((u) => u.toLowerCase().includes(q))
+    : options;
+
+  const handleSelect = (uni) => {
+    onChange(uni);
+    setActiveDropdown(null);
+    inputRef.current?.blur();
+  };
+
   return (
     <div className={hasBorder ? "border-b border-gray-100" : ""}>
-      <div onClick={onToggle}
-        className={`w-full px-4 py-3.5 flex justify-between items-center cursor-pointer transition-colors duration-200 ${
-          isOpen ? "bg-gray-50" : "hover:bg-gray-50/70"
-        }`}>
-        <div className="flex flex-col items-start min-w-0">
-          <span className={`text-[10px] font-bold uppercase tracking-wider mb-0.5 transition-colors ${isOpen ? "text-orange-500" : "text-gray-400"}`}>
-            {label}
-          </span>
-          <span className={`text-sm truncate ${value ? "text-gray-900 font-medium" : "text-gray-500"}`}>
-            {value || `Select ${label}`}
-          </span>
+      <div className="w-full px-4 py-3.5 flex flex-col items-start">
+        <span className={`text-[10px] font-bold uppercase tracking-wider mb-1 transition-colors ${isOpen ? "text-orange-500" : "text-gray-400"}`}>
+          University
+        </span>
+        <div className="flex items-center w-full gap-2">
+          <input
+            ref={inputRef}
+            type="text"
+            value={value}
+            onChange={(e) => { onChange(e.target.value); onOpen(); }}
+            onFocus={onOpen}
+            placeholder="Type to search…"
+            className="flex-1 text-sm text-gray-900 placeholder:text-gray-400 bg-transparent outline-none"
+          />
+          {value && (
+            <button type="button" onClick={() => { onChange(""); setActiveDropdown(null); }}
+              className="text-gray-300 hover:text-gray-500 transition-colors shrink-0">
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
         </div>
-        <ChevronIcon isOpen={isOpen} />
       </div>
 
-      {isOpen && (
-        <ul className="bg-white border-t border-gray-100 max-h-52 overflow-y-auto">
-          {options.length === 0 ? (
-            <li className="px-5 py-3 text-sm text-gray-400 cursor-default">No options available</li>
-          ) : (
-            options.map((option, i) => (
-              <li key={i}
-                onClick={(e) => { e.stopPropagation(); onSelect(option); setActiveDropdown(null); }}
-                className={`px-5 py-2.5 cursor-pointer transition-all duration-150 text-sm flex items-center justify-between border-b border-gray-100 last:border-0 ${
-                  value === option
-                    ? "bg-orange-50 text-orange-600 font-semibold"
-                    : "text-gray-700 hover:bg-orange-50/50 hover:text-orange-600"
-                }`}>
-                <span>{option}</span>
-                {value === option && <CheckIcon />}
-              </li>
-            ))
-          )}
+      {isOpen && filtered.length > 0 && (
+        <ul className="bg-white border-t border-gray-100 max-h-52 overflow-y-auto [scrollbar-width:thin]">
+          {filtered.map((opt, i) => (
+            <li key={i}
+              onMouseDown={(e) => { e.preventDefault(); handleSelect(opt); }}
+              className={`px-5 py-2.5 cursor-pointer text-sm flex items-center justify-between border-b border-gray-100 last:border-0 transition-colors ${
+                value === opt
+                  ? "bg-orange-50 text-orange-600 font-semibold"
+                  : "text-gray-700 hover:bg-orange-50/50 hover:text-orange-600"
+              }`}>
+              <span>{opt}</span>
+              {value === opt && <CheckIcon />}
+            </li>
+          ))}
         </ul>
       )}
     </div>
@@ -457,9 +505,6 @@ function SearchBar({ searchValues, onSearchChange, resultsPath = "/homepage" }) 
     setActiveDropdown(dropdownName);
   };
 
-  const toggleDropdown = (name) =>
-    setActiveDropdown(activeDropdown === name ? null : name);
-
   return (
     <div ref={wrapperRef} className="w-full max-w-4xl mx-auto">
 
@@ -492,13 +537,12 @@ function SearchBar({ searchValues, onSearchChange, resultsPath = "/homepage" }) 
           borderClass="border-r border-gray-100"
         />
 
-        <DropdownField
-          label="University"
+        <UniversityField
           value={university}
           options={universities}
+          onChange={(val) => onSearchChange((prev) => ({ ...prev, university: val }))}
           isOpen={activeDropdown === "university"}
-          onToggle={() => toggleDropdown("university")}
-          onSelect={(val) => onSearchChange((prev) => ({ ...prev, university: val }))}
+          onOpen={() => setActiveDropdown("university")}
           setActiveDropdown={setActiveDropdown}
           borderClass="border-r border-gray-100"
         />
@@ -540,13 +584,12 @@ function SearchBar({ searchValues, onSearchChange, resultsPath = "/homepage" }) 
           hasBorder
         />
 
-        <MobileDropdownField
-          label="University"
+        <MobileUniversityField
           value={university}
           options={universities}
+          onChange={(val) => onSearchChange((prev) => ({ ...prev, university: val }))}
           isOpen={activeDropdown === "university"}
-          onToggle={() => toggleDropdown("university")}
-          onSelect={(val) => onSearchChange((prev) => ({ ...prev, university: val }))}
+          onOpen={() => setActiveDropdown("university")}
           setActiveDropdown={setActiveDropdown}
           hasBorder={false}
         />

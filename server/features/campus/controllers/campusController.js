@@ -464,20 +464,38 @@ export const searchCampuses = async (req, res) => {
       }
     }
 
-    // Hostel genders per campus (live campus hostels), normalised to "Boys" / "Girls"
+    // Hostel genders per campus.
+    // Sources:
+    //   1. campus_hostels — hostels registered by the campus admin (live status)
+    //   2. hostels + hostel_listing_details — independent private/university hostels
+    //      registered by external owners (approved status), linked via campus_id
     const hostelRows = await q(
       `SELECT campus_id, gender
        FROM campus_hostels
        WHERE campus_id IN (${placeholders}) AND status = 'live'`,
       campusIds
     );
+    // Also fetch independent owner hostels that are linked to these campuses
+    const privateHostelRows = await q(
+      `SELECT h.campus_id, hld.gender
+       FROM hostels h
+       JOIN hostel_listing_details hld ON hld.hostel_id = h.id
+       WHERE h.campus_id IN (${placeholders})
+         AND h.status = 'approved'
+         AND h.campus_id IS NOT NULL`,
+      campusIds
+    );
     const hostelGendersByCampus = {};
-    for (const h of hostelRows) {
-      const g = String(h.gender || "").toLowerCase();
-      const labels = /mixed|co-?ed|both/.test(g) ? ["Boys", "Girls"]
-        : /girl|female|women/.test(g) ? ["Girls"]
-        : /boy|male|\bmen\b/.test(g) ? ["Boys"]
-        : [];
+    const normaliseGenderLabels = (g) => {
+      const lower = String(g || "").toLowerCase().trim();
+      if (/mixed|co-?ed|both/.test(lower)) return ["Boys", "Girls"];
+      if (/girl|female|women/.test(lower))  return ["Girls"];
+      if (/boy|male|\bmen\b/.test(lower))   return ["Boys"];
+      return [];
+    };
+    for (const h of [...hostelRows, ...privateHostelRows]) {
+      if (!h.campus_id) continue;
+      const labels = normaliseGenderLabels(h.gender);
       if (!labels.length) continue;
       if (!hostelGendersByCampus[h.campus_id]) hostelGendersByCampus[h.campus_id] = new Set();
       for (const label of labels) hostelGendersByCampus[h.campus_id].add(label);
@@ -556,6 +574,10 @@ export const searchCampuses = async (req, res) => {
         min_marks:    minMarksByCampus[c.id] ?? 0,   // 0 = unknown (kept for compatibility)
         entry_tests:  entryTestsByCampus[c.id] ? [...entryTestsByCampus[c.id]] : [],
         hostel_genders: hostelGendersByCampus[c.id] ? [...hostelGendersByCampus[c.id]] : [],
+        // Derive hostel_available from actual live hostel rows instead of the
+        // DB default-1 column, so campuses with no hostel records don't falsely
+        // pass the "Any Hostel" filter.
+        hostel_available: (hostelGendersByCampus[c.id]?.size ?? 0) > 0,
         scholarship_available: (() => {
           const s = c.scholarships;
           if (!s) return false;
@@ -782,6 +804,46 @@ const loadCampusGeoCache = async () => {
     }
   });
   return campusGeoCache;
+};
+
+// GET /api/campuses/filter-options
+// Returns distinct province + city pairs from the live campuses table joined
+// with their parent university so the frontend never needs hardcoded lists.
+export const getCampusFilterOptions = async (req, res) => {
+  try {
+    const rows = await q(
+      `SELECT DISTINCT
+         TRIM(c.city)     AS city,
+         TRIM(c.province) AS province,
+         u.university_type AS university_type
+       FROM campuses c
+       LEFT JOIN universities u ON u.id = c.university_id
+       WHERE c.status = 'active'
+         AND c.city IS NOT NULL
+         AND TRIM(c.city) <> ''
+       ORDER BY c.province, c.city`
+    );
+
+    // Build province → cities map
+    const provinceMap = {};
+    for (const row of rows) {
+      const prov = row.province?.trim() || "";
+      const city = row.city?.trim()     || "";
+      if (!city) continue;
+      if (!provinceMap[prov]) provinceMap[prov] = new Set();
+      provinceMap[prov].add(city);
+    }
+
+    const provinces = Object.entries(provinceMap).map(([province, citySet]) => ({
+      province,
+      cities: [...citySet].sort(),
+    }));
+
+    return res.json({ provinces });
+  } catch (e) {
+    console.error("getCampusFilterOptions error:", e);
+    return res.status(500).json({ message: "DB error", error: e.message });
+  }
 };
 
 const jsonOr = (v, fallback) => {

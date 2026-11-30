@@ -107,7 +107,7 @@ export function entryTests(details) {
     if (/\blat\b/.test(text)) out.add(L.LAT);
     if (/\bsat\b/.test(text)) out.add(L.SAT);
     if (
-      /universit|\buol\b|\bucp\b|fast-nuces|nu admission|departmental|aptitude|own test|entry test|university admission test|allied health test|engineering test|pharmacy test/.test(
+      /universit|\buol\b|\bucp\b|fast-nuces|nu admission|departmental|aptitude|own test|entry test|university admission test|allied health test|engineering test|pharmacy test|\bcpsp\b|hec criteria/.test(
         text,
       )
     ) {

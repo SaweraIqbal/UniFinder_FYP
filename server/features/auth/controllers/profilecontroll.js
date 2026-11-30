@@ -11,8 +11,8 @@ export const getUserById = (req, res) => {
 
   db.query(sql, [req.user.id], (err, result) => {
     if (err) {
-      console.log("DB ERROR:", err);
-      return res.status(500).json(err);
+      console.error("DB ERROR:", err);
+      return res.status(500).json({ message: "Server error" });
     }
 
     if (result.length === 0) {
@@ -91,7 +91,7 @@ export const getStudentProfile = (req, res) => {
   `;
 
   db.query(sql, [req.user.id], (err, result) => {
-    if (err) return res.status(500).json(err);
+    if (err) return res.status(500).json({ message: "Server error" });
 
     if (result.length === 0) {
       return res.status(200).json(null);
@@ -162,7 +162,7 @@ export const updateStudentProfile = (req, res) => {
         if (err.code === "ER_DUP_ENTRY") {
           return res.status(409).json({ message: "This email is already in use by another account" });
         }
-        return res.status(500).json(err);
+        return res.status(500).json({ message: "Server error" });
       }
 
       db.query(sql2,
@@ -172,7 +172,7 @@ export const updateStudentProfile = (req, res) => {
             if (err2.code === "ER_DUP_ENTRY") {
               return res.status(409).json({ message: "This email is already in use by another account" });
             }
-            return res.status(500).json(err2);
+            return res.status(500).json({ message: "Server error" });
           }
 
           return res.status(200).json({

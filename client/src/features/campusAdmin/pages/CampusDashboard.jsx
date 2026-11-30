@@ -47,7 +47,7 @@ export default function CampusDashboard() {
           .catch(() => setRequest(null))
       )
       .finally(() => setLoading(false));
-  }, [uid]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [uid, navigate]); // Bug 12 fix: navigate added to deps
 
   if (!uid) return null;
 

@@ -10,6 +10,9 @@ function ProgramSearchResults() {
   const [state, setState] = useState({ queryKey: "", rows: [], error: "" });
 
   useEffect(() => {
+    // Bug 18 fix: clear stale results immediately so the previous query's
+    // rows are never visible while the new query is in-flight
+    setState({ queryKey: "", rows: [], error: "" });
     let active = true;
     searchCampusesForProgram({ program, level })
       .then((rows) => {

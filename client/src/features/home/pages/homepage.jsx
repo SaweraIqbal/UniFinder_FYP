@@ -21,6 +21,7 @@ const heroVideo = "/video4.mp4";
 import SearchBar from "../../../shared/components/SearchBar";
 import { API } from "../../../shared/api/client";
 import { getProgramHierarchy } from "../../university/api/university";
+import { getCampusFilterOptions } from "../../campus/api/campus";
 
 const RIPHAH_CAMPUS_IMAGES = [
   {
@@ -93,7 +94,7 @@ function getRiphahCampusImage(campus) {
 }
 
 // Canonical values so data typed in different ways still matches the filter options.
-function canonicalProvince(province, city) {
+function canonicalProvince(province) {
   const p = String(province || "").trim().toLowerCase();
   if (/islamabad|ict|capital/.test(p)) return "Islamabad Capital Territory";
   if (/^kpk?$|khyber|pakhtunkhwa|nwfp/.test(p)) return "Khyber Pakhtunkhwa";
@@ -102,18 +103,13 @@ function canonicalProvince(province, city) {
   if (/balochistan|baluchistan/.test(p)) return "Balochistan";
   if (/azad|ajk|kashmir/.test(p)) return "Azad Jammu & Kashmir";
   if (/gilgit|^gb$/.test(p)) return "Gilgit-Baltistan";
-  if (p) return province;
-  // No province stored: infer from a few well-known cities
-  if (["Lahore", "Faisalabad", "Multan", "Gujranwala", "Kala Shah Kaku", "Rawalpindi", "Sahiwal", "Sargodha"].includes(city)) return "Punjab";
-  if (city === "Karachi") return "Sindh";
-  if (city === "Islamabad") return "Islamabad Capital Territory";
-  if (city === "Peshawar") return "Khyber Pakhtunkhwa";
-  return "";
+  // Return the stored value as-is — province column is set at campus registration
+  return province?.trim() || "";
 }
 
 function canonicalGender(g) {
   const v = String(g || "").trim().toLowerCase();
-  if (!v) return "";
+  if (!v) return "Co-Education"; // NULL / empty → treat as co-ed (safe default for Pakistani universities)
   if (/co-?ed|coeducation|mixed|both/.test(v)) return "Co-Education";
   if (/women|female|girl/.test(v)) return "Women Only";
   if (/\bmen\b|male|boy/.test(v)) return "Men Only";
@@ -191,7 +187,13 @@ function normalizeLiveCampus(c) {
     if (c.shift_weekend) shifts.push("Weekend");
   }
 
-  const universityType = c.sector || c.university_type || c.universityType || "";
+  const universityType = (() => {
+    const raw = (c.sector || c.university_type || c.universityType || "").trim();
+    // Normalize DB values to the two canonical labels the filter + badge use
+    if (/^public$|^govt|^semi-govt/i.test(raw)) return "Public";
+    if (/^pvt|^private/i.test(raw))             return "Private";
+    return raw;
+  })();
 
   return {
     ...c,
@@ -200,7 +202,7 @@ function normalizeLiveCampus(c) {
     universityName:   c.university_name || c.universityName || "",
     universityId:     c.university_id   || c.universityId   || "",
     city:             c.city            || "",
-    province:         canonicalProvince(c.province, c.city),
+    province:         canonicalProvince(c.province),
     area:             c.area            || "",
     coverImage:       coverImg,
     cover_image:      coverImg,
@@ -305,24 +307,53 @@ function programMatchesToolbarLabel(prog, selection) {
   const label = selectedProgram.label;
   const labelLower = label.toLowerCase();
 
-  // 1. Label contains the db name (e.g. "bs computer science" contains "computer science")
-  if (dbName.length > 3 && labelLower.includes(dbName)) return true;
+  // 1. Label contains the db name as a whole phrase, not just as a substring
+  // of a larger compound name. Use word boundaries.
+  // e.g. label "BS Computer Science" should match db "computer science" ✓
+  // but label "BS Computer Science" should NOT match db "science" alone ✗
+  if (dbName.length > 3 && labelLower.includes(dbName)) {
+    // Extra guard: ensure dbName is not a mere substring of a longer word in the label
+    // by checking word boundary on both ends
+    const idx = labelLower.indexOf(dbName);
+    const before = idx === 0 ? true : !/[a-z]/.test(labelLower[idx - 1]);
+    const after  = idx + dbName.length >= labelLower.length ? true : !/[a-z]/.test(labelLower[idx + dbName.length]);
+    if (before && after) return true;
+  }
 
-  // 2. Strip degree-type prefix + abbreviation from label, then compare
+  // 2. Strip degree-type prefix + abbreviation from label, then compare.
+  // Use word-boundary matching so "computer science" does NOT match
+  // "mathematics with computer science" — the stripped label must be the
+  // whole subject, not just a substring of a longer program name.
   const stripped = labelLower
     .replace(/^\s*(bs|ms|phd|bba|be|mba|b\.sc|m\.sc|llm|llb|dpt|adp|pharmd|pharm-d|mphil|m\.phil|m\.ed)\s+/i, "")
     .replace(/\s*\([^)]*\)\s*/g, "")
     .trim();
-  if (stripped.length > 3 && dbName.includes(stripped)) return true;
-  if (stripped.length > 3 && stripped.includes(dbName)) return true;
+  // exact match after stripping
+  if (stripped.length > 3 && stripped === dbName) return true;
+  // label is more specific than dbName (e.g. label "data science specialization" vs db "data science")
+  if (stripped.length > 3 && stripped.includes(dbName) && dbName.length > 3) return true;
 
-  // 3. Degree-type prefix match
+  // 3. Degree-type prefix match — label starts with degree type and contains dbName as a whole phrase
   const firstWord = labelLower.split(/\s+/)[0];
-  if (firstWord === degType && labelLower.includes(dbName)) return true;
+  if (firstWord === degType) {
+    const idx = labelLower.indexOf(dbName);
+    if (idx !== -1) {
+      const before = idx === 0 ? true : !/[a-z]/.test(labelLower[idx - 1]);
+      const after  = idx + dbName.length >= labelLower.length ? true : !/[a-z]/.test(labelLower[idx + dbName.length]);
+      if (before && after) return true;
+    }
+  }
 
   // 4. Level-aware PhD / MS fallback
-  if (dbLevel === "phd" && labelLower.startsWith("phd") && labelLower.includes(dbName)) return true;
-  if (["ms", "mphil"].includes(dbLevel) && (labelLower.startsWith("ms ") || labelLower.startsWith("ms\t")) && labelLower.includes(dbName)) return true;
+  const wholePhrase = (haystack, needle) => {
+    const idx = haystack.indexOf(needle);
+    if (idx === -1) return false;
+    const before = idx === 0 ? true : !/[a-z]/.test(haystack[idx - 1]);
+    const after  = idx + needle.length >= haystack.length ? true : !/[a-z]/.test(haystack[idx + needle.length]);
+    return before && after;
+  };
+  if (dbLevel === "phd" && labelLower.startsWith("phd") && wholePhrase(labelLower, dbName)) return true;
+  if (["ms", "mphil"].includes(dbLevel) && (labelLower.startsWith("ms ") || labelLower.startsWith("ms\t")) && wholePhrase(labelLower, dbName)) return true;
 
   return false;
 }
@@ -333,9 +364,8 @@ const ADMISSION_STYLE = {
 };
 const ADMISSION_LABEL = { open: "Open", closed: "Closed", unknown: "Unknown" };
 const UNI_TYPE_STYLE = {
-  "Pvt.": "bg-purple-100 text-purple-700",
-  "Govt.": "bg-teal-100 text-teal-700",
-  "Semi-Govt.": "bg-amber-100 text-amber-700",
+  "Public":  "bg-teal-100 text-teal-700",
+  "Private": "bg-purple-100 text-purple-700",
 };
 const SORT_OPTIONS = [
   { id: "alpha", label: "Alphabetical (A\u2013Z)" },
@@ -576,16 +606,7 @@ function ProgramChip({ label, onRemove }) {
   );
 }
 
-const ALL_CITIES_LIST = [
-  { name: "Lahore", count: 8, province: "Punjab" },
-  { name: "Karachi", count: 4, province: "Sindh" },
-  { name: "Islamabad", count: 3, province: "Islamabad Capital Territory" },
-  { name: "Faisalabad", count: 2, province: "Punjab" },
-  { name: "Multan", count: 1, province: "Punjab" },
-  { name: "Gujranwala", count: 1, province: "Punjab" },
-];
-
-function AdvancedFilters({ filters, setFilters, onResetAll, matchCount = 19 }) {
+function AdvancedFilters({ filters, setFilters, onResetAll, matchCount = 19, filterOptions = { provinces: [] } }) {
   const toggleFilterArray = (key, val) =>
     setFilters((prev) => ({
       ...prev,
@@ -593,11 +614,6 @@ function AdvancedFilters({ filters, setFilters, onResetAll, matchCount = 19 }) {
         ? prev[key].filter((x) => x !== val)
         : [...(prev[key] || []), val],
     }));
-
-  const visibleCities =
-    filters.provinces && filters.provinces.length > 0
-      ? ALL_CITIES_LIST.filter((c) => filters.provinces.includes(c.province))
-      : ALL_CITIES_LIST;
 
   const minMarksValue = filters.minMarks !== undefined ? filters.minMarks : 40;
   const sliderPercentage = ((minMarksValue - 40) / (100 - 40)) * 100;
@@ -623,27 +639,20 @@ function AdvancedFilters({ filters, setFilters, onResetAll, matchCount = 19 }) {
             Location
           </span>
           <div className="flex flex-wrap gap-1.5">
-            {[
-              "Punjab",
-              "Sindh",
-              "Khyber Pakhtunkhwa",
-              "Balochistan",
-              "Islamabad Capital Territory",
-              "Azad Jammu & Kashmir",
-            ].map((prov) => {
-              const isSelected = filters.provinces?.includes(prov);
+            {filterOptions.provinces.map(({ province }) => {
+              const isSelected = filters.provinces?.includes(province);
               return (
                 <button
-                  key={prov}
+                  key={province}
                   type="button"
-                  onClick={() => toggleFilterArray("provinces", prov)}
+                  onClick={() => toggleFilterArray("provinces", province)}
                   className={`text-xs px-2.5 py-1 rounded-lg border transition-all text-left leading-tight ${
                     isSelected
                       ? "bg-[#f97316] border-[#f97316] text-white font-medium shadow-xs"
                       : "bg-slate-50 border-gray-200 text-slate-600 hover:bg-slate-100 hover:border-gray-300 font-normal"
                   }`}
                 >
-                  {prov}
+                  {province}
                 </button>
               );
             })}
@@ -1095,6 +1104,9 @@ function HomePage() {
   const locationState = location.state || {};
 
   const [filters, setFilters] = useState(INITIAL_FILTERS);
+  // filterOptions is loaded once by CampusGrid and lifted here so both the
+  // desktop sidebar and the mobile overlay receive the same live data.
+  const [filterOptions, setFilterOptions] = useState({ provinces: [] });
 
   const [selectedPrograms, setSelectedPrograms] = useState([]);
   const [showAdvancedFilters, setShowAdvancedFilters] = useState(true);
@@ -1185,6 +1197,7 @@ function HomePage() {
                   filters={filters}
                   setFilters={setFilters}
                   onResetAll={handleResetAll}
+                  filterOptions={filterOptions}
                 />
               </div>
             </div>
@@ -1202,6 +1215,7 @@ function HomePage() {
           searchUniversity={searchValues.university}
           onResetAll={handleResetAll}
           showFilters={showAdvancedFilters}
+          onFilterOptionsLoad={setFilterOptions}
           initialSelection={{
             preselectedIds: locationState.preselectedIds,
             openCompare: locationState.openCompare,
@@ -1239,6 +1253,7 @@ function CampusGrid({
   searchUniversity,
   onResetAll,
   initialSelection,
+  onFilterOptionsLoad,
 }) {
   const navigate = useNavigate();
   const [viewMode, setViewMode] = useState("grid");
@@ -1256,6 +1271,17 @@ function CampusGrid({
   const [liveCampuses, setLiveCampuses] = useState([]);
   const [apiLoading, setApiLoading] = useState(true);
   const [apiError, setApiError] = useState(false);
+  const [filterOptions, setFilterOptions] = useState({ provinces: [] });
+
+  // Load province/city filter options once from the DB on mount
+  useEffect(() => {
+    getCampusFilterOptions()
+      .then((data) => {
+        setFilterOptions(data);
+        onFilterOptionsLoad?.(data);
+      })
+      .catch(() => {}); // non-critical — sidebar degrades gracefully with empty list
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const fetchCampuses = useCallback(() => {
     setApiLoading(true);
@@ -1344,13 +1370,9 @@ function CampusGrid({
       }
 
       if (filters.universityType && filters.universityType.length > 0) {
-        const t = c.universityType;
-        const matchesType = filters.universityType.some((selected) => {
-          if (selected === "Public")  return t === "Govt."  || t === "Public"  || t === "Semi-Govt.";
-          if (selected === "Private") return t === "Pvt."   || t === "Private";
-          return t === selected;
-        });
-        if (!matchesType) return false;
+        const t = (c.universityType || "").trim();
+        // universityType is normalized to "Public"/"Private" in normalizeLiveCampus
+        if (!filters.universityType.includes(t)) return false;
       }
 
       if (filters.campusType && filters.campusType.length > 0) {
@@ -1396,17 +1418,27 @@ function CampusGrid({
       if (hasMarks || hasFee || hasTests) {
         const anyProgramPasses = candidatePrograms.some((prog) => {
           if (hasMarks) {
-            if (prog.min_marks === null || prog.min_marks > marks) return false;
+            // null means data not stored — do not exclude the program, skip the check
+            if (prog.min_marks !== null && prog.min_marks > marks) return false;
           }
           if (hasFee) {
             const fee = prog.fee_numeric || 0;
-            if (fee === 0) return false;
+            if (fee === 0) return false; // no fee data — cannot match a range
             if (minFee > 0 && fee < minFee) return false;
             if (maxFee > 0 && fee > maxFee) return false;
           }
           if (hasTests) {
             const progTests = prog.entry_tests || [];
-            if (!progTests.some((t) => tests.includes(t))) return false;
+            // "No Test Required" is an explicit confirmation — unknown data (empty array)
+            // must NOT satisfy it. For all other test types, unknown data is skipped.
+            const hasNoTestFilter = tests.includes("No Test Required");
+            if (hasNoTestFilter) {
+              // Campus must explicitly confirm no test is needed
+              if (!progTests.includes("No Test Required")) return false;
+            } else {
+              // empty array means data not stored — skip the check
+              if (progTests.length > 0 && !progTests.some((t) => tests.includes(t))) return false;
+            }
           }
           return true;
         });
@@ -1622,6 +1654,7 @@ function CampusGrid({
               setFilters={setFilters}
               onResetAll={onResetAll}
               matchCount={filtered.length}
+              filterOptions={filterOptions}
             />
           </aside>
         )}

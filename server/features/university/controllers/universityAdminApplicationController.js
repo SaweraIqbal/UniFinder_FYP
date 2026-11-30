@@ -5,12 +5,7 @@ import path from "path";
 import { v4 as uuidv4 } from "uuid";
 import db, { createTransactionConnection } from "../../../shared/db.js";
 import { PRIVATE_DIR, resolveStoredFile } from "../../../shared/paths.js";
-import { sendNotification } from "../../../shared/email/notify.js";
-import {
-  registrationApiUrl,
-  registrationClientUrl,
-  sendRegistrationEmail,
-} from "../../../shared/email/registrationEmail.js";
+import { sendNotification, sendEmail, emailClientUrl as registrationClientUrl, emailApiUrl as registrationApiUrl } from "../../../shared/email/emailService.js";
 
 const privateLetterDir = path.join(PRIVATE_DIR, "authorization-letters");
 const DESIGNATIONS = [
@@ -388,7 +383,7 @@ const signupEmail = users[0].email;
 const verificationUrl = `${registrationApiUrl}/api/university/verification/confirm/${verificationToken}`;
 try {
   console.log("Sending mail to:", signupEmail);
-  await sendRegistrationEmail({
+  await sendEmail({
     to: signupEmail,
     subject: `Verify your Uni Finder application (${referenceNo})`,
     text:
@@ -512,14 +507,9 @@ export const confirmUniversityAdminEmail = async (req, res) => {
          verification_token_expires=NULL WHERE id=?`,
         [application.id],
       );
-      await sendRegistrationEmail({
-        to: application.email,
-        subject: `Application received (${application.reference_no})`,
-        text:
-          `Your email has been verified and your application ${application.reference_no} ` +
-          `for ${application.university_name} is now with our team. We aim to verify your details ` +
-          `within 2–3 working days. You will receive an invite link on your official email once approved.`,
-      });
+      // Bug 15 fix: commit the transaction FIRST, then send the email.
+      // Previously sendEmail fired inside the try block before commit — if commit
+      // failed the email would be delivered but no DB record would exist.
       await new Promise((resolve, reject) => {
         transaction.commit((commitError) => (commitError ? reject(commitError) : resolve()));
       });
@@ -530,6 +520,22 @@ export const confirmUniversityAdminEmail = async (req, res) => {
       throw transactionError;
     } finally {
       transaction.end();
+    }
+
+    // Send confirmation email only after the transaction has committed successfully
+    try {
+      await sendEmail({
+        to: application.email,
+        subject: `Application received (${application.reference_no})`,
+        text:
+          `Your email has been verified and your application ${application.reference_no} ` +
+          `for ${application.university_name} is now with our team. We aim to verify your details ` +
+          `within 2–3 working days. You will receive an invite link on your official email once approved.`,
+      });
+    } catch (mailErr) {
+      // Email failure is non-fatal here — the application is committed.
+      // Log it but don't fail the request.
+      console.error("Confirmation email failed (application committed):", mailErr.message);
     }
 
     const admins = await query("SELECT id, email FROM Student_signup WHERE role='admin'");
@@ -607,7 +613,7 @@ export const requestApplicationInformation = async (req, res) => {
     if (record.application_id) {
       await query("UPDATE applications SET status='Info Required' WHERE id=?", [record.application_id]);
     }
-    await sendRegistrationEmail({
+    await sendEmail({
       to: record.official_email || record.admin_email,
       subject: `More information required (${record.reference_no || record.university_name})`,
       text: `Hello ${record.full_name || record.admin_name},\n\nOur team needs additional information for your university application: ${reason}\n\nPlease reply to this email with the requested information.`,
@@ -677,11 +683,21 @@ export const setUniversityPassword = async (req, res) => {
       ));
     }
     const passwordHash = await bcrypt.hash(password, 10);
-    await query("UPDATE Student_signup SET password=? WHERE id=?", [passwordHash, rows[0].user_uid]);
-    await query(
-      "UPDATE applications SET invite_token_hash=NULL, invite_token_expires=NULL WHERE id=?",
+    // Bug 16 fix: invalidate the token BEFORE updating the password.
+    // If we updated the password first and the second query failed, the token
+    // would remain valid and could be used again to reset the password.
+    // We also check affectedRows to guard against a concurrent reuse race.
+    const invalidated = await query(
+      "UPDATE applications SET invite_token_hash=NULL, invite_token_expires=NULL WHERE id=? AND invite_token_hash IS NOT NULL",
       [rows[0].id],
     );
+    if (!invalidated.affectedRows) {
+      return res.status(400).type("html").send(htmlPage(
+        "Invite link already used",
+        "This password setup link has already been used. Contact support if you need a new one.",
+      ));
+    }
+    await query("UPDATE Student_signup SET password=? WHERE id=?", [passwordHash, rows[0].user_uid]);
     return res.type("html").send(htmlPage(
       "Password set",
       "Your password is ready. You can now sign in with your official email address.",

@@ -44,7 +44,6 @@ export default function ProgramApprovals() {
   const [actionId,     setActionId]     = useState(null);
   const [rejectTarget, setRejectTarget] = useState(null);
   const [rejectReason, setRejectReason] = useState("");
-  const { toasts, showToast, removeToast } = useToast();
   const LIMIT = 25;
 
   const load = useCallback(async () => {
@@ -56,9 +55,9 @@ export default function ProgramApprovals() {
       setRequests(data.requests || []);
       setTotal(data.total || 0);
       setPages(data.pages || 1);
-    } catch (e) { showToast("error", e.message); }
+    } catch (e) { toast.error(e.message); }
     finally { setLoading(false); }
-  }, [activeTab, page, showToast]);
+  }, [activeTab, page]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -67,26 +66,26 @@ export default function ProgramApprovals() {
     try {
       const { ok, data } = await adminApproveProgramRequest(id);
       if (!ok) throw new Error(data?.error?.message || data?.message || "Approval failed.");
-      showToast("success", "Program request approved.");
+      toast.success("Program request approved.");
       load();
-    } catch (e) { showToast("error", e.message); }
+    } catch (e) { toast.error(e.message); }
     finally { setActionId(null); }
   };
 
   const handleRejectConfirm = async () => {
     if (!rejectTarget || rejectReason.trim().length < 10) {
-      showToast("error", "Reason must be at least 10 characters.");
+      toast.error("Reason must be at least 10 characters.");
       return;
     }
     setActionId(rejectTarget.id);
     try {
       const { ok, data } = await adminRejectProgramRequest(rejectTarget.id, rejectReason.trim());
       if (!ok) throw new Error(data?.error?.message || data?.message || "Rejection failed.");
-      showToast("error", "Program request rejected.");
+      toast.error("Program request rejected.");
       setRejectTarget(null);
       setRejectReason("");
       load();
-    } catch (e) { showToast("error", e.message); }
+    } catch (e) { toast.error(e.message); }
     finally { setActionId(null); }
   };
 
@@ -98,7 +97,6 @@ export default function ProgramApprovals() {
 
   return (
     <div className="space-y-5">
-      <ToastContainer toasts={toasts} onRemove={removeToast} />
 
       <div>
         <h1 className="text-2xl sm:text-3xl font-bold text-slate-800">Program Approvals</h1>

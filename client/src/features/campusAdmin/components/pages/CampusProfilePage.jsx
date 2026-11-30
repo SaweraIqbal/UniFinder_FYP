@@ -4,7 +4,7 @@ import { toast } from "react-toastify";
 import GoogleMapPicker from "../../../../shared/components/GoogleMapPicker";
 import {
   Card, FormInput, FormSelect, FormTextarea,
-  SaveButton, SectionTitle, StatusPill,
+  SaveButton, SectionTitle, DotPill,
 } from "../ui";
 import { useCampusAdmin } from "../CampusAdminContext";
 import { saveCampus } from "../../../campus/api/campus";
@@ -266,7 +266,7 @@ export default function CampusProfilePage() {
           />
           <ReadOnlyField label="Sector" value={campus?.sector || "—"} />
           <ReadOnlyField label="HEC Recognition">
-            <StatusPill variant="success" label="Recognized" />
+            <DotPill variant="success" label="Recognized" />
           </ReadOnlyField>
           <ReadOnlyField
             label="ORIC Domain"

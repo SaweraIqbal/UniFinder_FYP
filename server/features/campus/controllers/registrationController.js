@@ -551,6 +551,13 @@ export const uniUpdateRegistrationStatus = async (req, res) => {
   try { history = JSON.parse(reg.history || "[]"); } catch {}
 
   if (action === "approve") {
+    // Bug 14 fix: guard against approving a registration that is not in a valid state
+    if (!["pending", "resubmission_requested"].includes(String(reg.status).toLowerCase())) {
+      return res.status(422).json({
+        message: "Cannot approve a registration that is not in a pending or resubmission-requested state.",
+        code: "INVALID_STATUS_TRANSITION",
+      });
+    }
 
     history.push({ status: "tier1_approved", note: note || null, by: reviewerEmail, at: new Date() });
     await query(
@@ -677,6 +684,13 @@ export const updateRegistrationStatus = async (req, res) => {
   try { history = JSON.parse(reg.history || "[]"); } catch {}
 
   if (action === "approve") {
+    // Bug 14 fix: guard against approving a registration that is not in a valid pending state
+    if (!["pending", "resubmission_requested"].includes(String(reg.status).toLowerCase())) {
+      return res.status(422).json({
+        message: "Cannot approve a registration that is not in a pending state.",
+        code: "INVALID_STATUS_TRANSITION",
+      });
+    }
 
     if (!reg.uni_tier1_approved) {
       return res.status(422).json({
@@ -685,21 +699,39 @@ export const updateRegistrationStatus = async (req, res) => {
       });
     }
 
-    history.push({ status: "approved", note: note || null, at: new Date() });
-    await query(
-      `UPDATE campus_registrations SET status='approved', history=?, updatedAt=NOW() WHERE id=?`,
-      [JSON.stringify(history), id]
-    );
+    // Bug 13 fix: wrap status update + campus insert in a single transaction
+    // so a failed campus insert cannot leave the registration as "approved" with no campus row.
+    const { v4: uuidv4 } = await import("uuid");
+    const cid = uuidv4();
+    const txConn = createTransactionConnection();
+    const txQuery = (sql, values = []) =>
+      new Promise((resolve, reject) =>
+        txConn.query(sql, values, (err, rows) => (err ? reject(err) : resolve(rows)))
+      );
 
+    history.push({ status: "approved", note: note || null, at: new Date() });
+
+    let txStarted = false;
     try {
-      const campusRows = await query(
+      await new Promise((resolve, reject) =>
+        txConn.connect((err) => (err ? reject(err) : resolve()))
+      );
+      await new Promise((resolve, reject) =>
+        txConn.beginTransaction((err) => (err ? reject(err) : resolve()))
+      );
+      txStarted = true;
+
+      await txQuery(
+        `UPDATE campus_registrations SET status='approved', history=?, updatedAt=NOW() WHERE id=?`,
+        [JSON.stringify(history), id]
+      );
+
+      const existing = await txQuery(
         "SELECT id FROM campuses WHERE campus_admin_uid = ? LIMIT 1",
         [reg.registrantUserId]
       );
-      if (!campusRows.length) {
-        const { v4: uuidv4 } = await import("uuid");
-        const cid = uuidv4();
-        await query(
+      if (!existing.length) {
+        await txQuery(
           `INSERT INTO campuses
              (id, university_id, campus_admin_uid, verification_id, name, campus_type,
               city, province, address, phone, email, lat, lng)
@@ -712,9 +744,19 @@ export const updateRegistrationStatus = async (req, res) => {
           ]
         );
       }
-    } catch (insertErr) {
-      console.warn("Auto-insert campus record error (non-fatal):", insertErr.message);
+
+      await new Promise((resolve, reject) =>
+        txConn.commit((err) => (err ? reject(err) : resolve()))
+      );
+    } catch (txErr) {
+      if (txStarted) {
+        await new Promise((resolve) => txConn.rollback(() => resolve()));
+      }
+      txConn.end();
+      console.error("Campus approval transaction failed:", txErr.message);
+      return res.status(500).json({ message: "Could not approve campus registration. Please try again." });
     }
+    txConn.end();
 
     // Notify campus admin of final approval
     const info = await getUserInfo(reg.registrantUserId);

@@ -34,7 +34,7 @@ export const getProgramDetail = async (req, res) => {
 // Also updates shifts and status on the campus_programs row
 export const saveProgramDetail = async (req, res) => {
   const { id } = req.params;
-  const { details, shifts, status, duration } = req.body;
+  const { details, shifts, status, duration, fee } = req.body;
 
   try {
     // Denormalize semester_fee as a flat root key so the homepage SQL
@@ -55,6 +55,12 @@ export const saveProgramDetail = async (req, res) => {
     if (duration !== undefined) {
       updates.push("duration=?");
       values.push(duration || null);
+    }
+    // Save the flat fee column so the campus detail page can display it
+    // even before details.fees[] is parsed (and for seeded programs that use it)
+    if (fee !== undefined) {
+      updates.push("fee=?");
+      values.push(fee || null);
     }
     values.push(id);
 

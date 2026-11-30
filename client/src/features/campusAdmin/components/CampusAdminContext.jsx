@@ -3,7 +3,6 @@ import {
   useCallback,
   useContext,
   useEffect,
-  useRef,
   useState,
 } from "react";
 import { toast } from "react-toastify";
@@ -29,7 +28,7 @@ function initialsFrom(name) {
 export function CampusAdminProvider({
   children,
   ownerUid,
-  adminName: propAdminName = "Maryam Khan",
+  adminName: propAdminName = "Campus Admin",
   adminEmail: propAdminEmail = "",
   onLogout,
 }) {
@@ -52,8 +51,6 @@ export function CampusAdminProvider({
     else if (type === "info") toast.info(message);
     else toast.success(message);
   }, []);
-
-  const fetchedRef = useRef(false);
 
   const fetchCampus = useCallback(async () => {
     if (!ownerUid) return;
@@ -81,9 +78,10 @@ export function CampusAdminProvider({
     }
   }, [ownerUid]);
 
+  // Bug 10 fix: removed fetchedRef guard — it never reset when ownerUid changed,
+  // so re-mounting with a new ownerUid would skip the fetch entirely.
+  // fetchCampus changes identity when ownerUid changes, so this effect runs correctly.
   useEffect(() => {
-    if (fetchedRef.current) return;
-    fetchedRef.current = true;
     fetchCampus();
   }, [fetchCampus]);
 
@@ -96,14 +94,18 @@ export function CampusAdminProvider({
     } catch { /* badge refresh is non-blocking */ }
   }, []);
 
+  // Bug 19 fix: include ownerUid in the dependency array so the polling
+  // interval is restarted when the provider remounts with a different ownerUid.
+  // refreshHostelRequestCount reads authHeaders() which uses the current session,
+  // so tying it to ownerUid ensures it always polls for the right user.
   useEffect(() => {
+    if (!ownerUid) return;
     refreshHostelRequestCount();
     const interval = setInterval(refreshHostelRequestCount, 15000);
     return () => clearInterval(interval);
-  }, [refreshHostelRequestCount]);
+  }, [refreshHostelRequestCount, ownerUid]);
 
   const refetch = useCallback(() => {
-    fetchedRef.current = false;
     fetchCampus();
   }, [fetchCampus]);
 
@@ -117,7 +119,7 @@ export function CampusAdminProvider({
   const openDrawer = useCallback((content) => setDrawer(content), []);
   const closeDrawer = useCallback(() => setDrawer(null), []);
 
-  const adminName = propAdminName || campus?.admin_name || "Maryam Khan";
+  const adminName = propAdminName || campus?.admin_name || "Campus Admin";
   const adminEmail = propAdminEmail || campus?.admin_email || "";
 
   return (

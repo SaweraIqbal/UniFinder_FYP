@@ -5,12 +5,7 @@ import { useState, useEffect } from "react";
 import { toast } from "react-toastify";
 import SectionCard from "../SectionCard";
 import { fetchPreferences, savePreferences } from "../../api/studentProfile";
-
-const PAKISTAN_CITIES = [
-  "Karachi", "Lahore", "Islamabad", "Rawalpindi", "Faisalabad",
-  "Multan", "Peshawar", "Quetta", "Sialkot", "Gujranwala",
-  "Hyderabad", "Abbottabad", "Bahawalpur", "Sargodha", "Sukkur",
-];
+import { PAKISTAN_CITIES } from "../../../../shared/data/pakistan_cities";
 
 const STUDY_MODES = [
   { value: "on-campus", label: "On-Campus" },

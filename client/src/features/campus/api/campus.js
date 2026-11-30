@@ -187,6 +187,16 @@ export async function getCampusDetail(id) {
   return res.json();
 }
 
+/**
+ * getCampusFilterOptions — returns distinct province + city pairs from live campuses.
+ * Used by the homepage filter sidebar so it never needs a hardcoded city list.
+ */
+export async function getCampusFilterOptions() {
+  const res = await fetch(`${API}/api/campuses/filter-options`);
+  if (!res.ok) return { provinces: [] };
+  return res.json();
+}
+
 // ── Campus Hostel Management ─────────────────────────────────────────────────
 
 export async function listCampusHostels(campusId) {

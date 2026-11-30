@@ -53,7 +53,6 @@ function ResetPassword() {
         toast.error(data.message || "Reset failed");
       }
     } catch (error) {
-      console.log("Error:", error);
       toast.error("Server error");
     } finally {
       setLoading(false);

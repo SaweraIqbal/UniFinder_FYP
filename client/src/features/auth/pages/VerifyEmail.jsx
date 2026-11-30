@@ -17,16 +17,20 @@ async function resolveNextPage(role, token) {
       const response = await fetch(`${API}/api/hostels/mine`, {
         headers: { Authorization: `Bearer ${token}` },
       });
+      if (!response.ok) throw new Error(`hostels/mine returned ${response.status}`);
       const data = await response.json();
       const registrations = Array.isArray(data.hostels) ? data.hostels : [];
       if (registrations.some((hostel) => hostel.status === "approved")) {
         return "/hostel/dashboard";
       }
       if (registrations.length) return "/hostel/registration-status";
-    } catch {
-
+      return `/hostel/register/${role}`;
+    } catch (err) {
+      console.error("[resolveNextPage] failed to fetch hostels/mine:", err.message);
+      // Network or server error — fall back to dashboard for existing verified users
+      // rather than dumping them on the registration page
+      return "/hostel/dashboard";
     }
-    return `/hostel/register/${role}`;
   }
   return ROLE_HOME[role] || "/login";
 }
@@ -53,6 +57,12 @@ function VerifyEmail() {
       ? state.success ? "Email verified" : "Verification failed"
       : "Confirm your email";
 
+  // Bug 1 fix: auto-trigger verification on mount instead of requiring a button click
+  useEffect(() => {
+    if (token) verify();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   useEffect(() => {
     if (!state.complete || !state.success || state.alreadyVerified || !state.nextPage) {
       return undefined;
@@ -70,10 +80,17 @@ function VerifyEmail() {
       const data = await response.json();
 
       if (response.ok && data.token && data.user) {
-        sessionStorage.setItem("token", data.token);
+        // Bug 2 fix: call login() first; only persist to sessionStorage after it succeeds.
+        // resolveNextPage is wrapped separately so a hostel-check network failure
+        // doesn't roll back the successful verification state.
+        await login(data.user, data.token);
         sessionStorage.setItem("userId", data.user.id);
-        await login(data.user);
-        const nextPage = await resolveNextPage(data.user.role, data.token);
+        let nextPage = ROLE_HOME[data.user.role] || "/login";
+        try {
+          nextPage = await resolveNextPage(data.user.role, data.token);
+        } catch {
+          // resolveNextPage failure is non-fatal — fall back to role home
+        }
         setState({
           loading: false,
           success: true,
@@ -133,13 +150,14 @@ function VerifyEmail() {
           </p>
         )}
         {state.loading && <p className="mt-3 text-sm text-gray-600" role="status">Please wait...</p>}
-        {!state.complete && !state.loading && (
+        {/* Bug 1 fix: button now acts as a retry if auto-verification failed */}
+        {state.complete && !state.success && !state.alreadyVerified && !state.loading && (
           <button
             type="button"
             onClick={verify}
             className="mt-6 inline-block rounded-xl bg-orange-500 px-6 py-3 font-semibold text-white hover:bg-orange-600"
           >
-            Verify email address
+            Try again
           </button>
         )}
         {state.complete && !state.loading && state.success && !state.alreadyVerified && state.nextPage && (

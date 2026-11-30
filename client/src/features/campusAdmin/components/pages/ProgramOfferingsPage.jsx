@@ -4,7 +4,7 @@ import {
   AlertTriangle, ChevronLeft, ChevronRight, RefreshCw,
 } from "lucide-react";
 import { toast } from "react-toastify";
-import { Card, PrimaryBtn, StatusPill, FilterChip, IconBtn, ProgressBar } from "../ui";
+import { Card, PrimaryBtn, DotPill, FilterChip, IconBtn, ProgressBar } from "../ui";
 import { useCampusAdmin } from "../CampusAdminContext";
 import {
   listCampusPrograms,
@@ -249,7 +249,7 @@ export default function ProgramOfferingsPage() {
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap">
                         <div className="flex items-center gap-1">
-                          <StatusPill variant={row.status} label={row.statusLabel} />
+                          <DotPill variant={row.status} label={row.statusLabel} />
                           {row.status === "pending" && (
                             <AlertTriangle className="w-3.5 h-3.5 text-amber-500" />
                           )}

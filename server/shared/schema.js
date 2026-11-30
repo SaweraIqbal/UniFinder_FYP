@@ -378,7 +378,7 @@ const ensureProgramsNewColumns = (db, done) => {
         db.query(
           `ALTER TABLE programs
            ADD COLUMN spec_key VARCHAR(255) GENERATED ALWAYS AS (COALESCE(specialization,'')) STORED`,
-          (e2) => { if (e2) console.log("spec_key add:", e2.message); cb(); },
+          (e2) => { if (e2) console.error("spec_key add:", e2.message); cb(); },
         );
       };
       addSpecKey(() => {
@@ -392,7 +392,7 @@ const ensureProgramsNewColumns = (db, done) => {
               db.query(
                 `ALTER TABLE programs
                  ADD COLUMN track_key VARCHAR(100) GENERATED ALWAYS AS (COALESCE(track,'')) STORED`,
-                (e3) => { if (e3) console.log("track_key add:", e3.message); cb2(); },
+                (e3) => { if (e3) console.error("track_key add:", e3.message); cb2(); },
               );
             };
             addTrackKey(() => {
@@ -404,7 +404,7 @@ const ensureProgramsNewColumns = (db, done) => {
                   const dropOld = (cb3) => {
                     if (e3 || !r3 || r3[0].c === 0) return cb3();
                     db.query(`ALTER TABLE programs DROP KEY uq_prog`, (e4) => {
-                      if (e4) console.log("DROP uq_prog:", e4.message);
+                      if (e4) console.error("DROP uq_prog:", e4.message);
                       cb3();
                     });
                   };
@@ -419,7 +419,7 @@ const ensureProgramsNewColumns = (db, done) => {
                           `ALTER TABLE programs
                            ADD UNIQUE KEY uq_prog_v2 (university_id, name(140), level, spec_key(100), track_key(50))`,
                           (e5) => {
-                            if (e5) console.log("uq_prog_v2 add:", e5.message);
+                            if (e5) console.error("uq_prog_v2 add:", e5.message);
                             else console.log("Programs unique key migrated to v2");
                             done();
                           },
@@ -448,7 +448,7 @@ const ensureOwnerUnique = (db, done) => {
       db.query(
         `ALTER TABLE universities ADD UNIQUE KEY uq_owner (owner_uid)`,
         (e2) => {
-          if (e2) console.log("owner_uid unique constraint:", e2.message);
+          if (e2) console.error("owner_uid unique constraint:", e2.message);
           done();
         },
       );
@@ -467,7 +467,7 @@ const ensureNormalizedUnique = (db, done) => {
       db.query(
         `ALTER TABLE universities ADD UNIQUE KEY uq_uni_normalized (normalized_name(191))`,
         (e2) => {
-          if (e2) console.log("normalized_name unique:", e2.message);
+          if (e2) console.error("normalized_name unique:", e2.message);
           done();
         },
       );
@@ -496,10 +496,10 @@ const ensureColumns = (db, done) => {
        WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?`,
       [tbl, col],
       (err, rows) => {
-        if (err) { console.log(`Column check error ${tbl}.${col}:`, err.message); return runNext(); }
+        if (err) { console.error(`Column check error ${tbl}.${col}:`, err.message); return runNext(); }
         if (rows[0].c > 0) return runNext();
         db.query(`ALTER TABLE ${tbl} ADD COLUMN ${col} ${def}`, (e2) => {
-          if (e2) console.log(`Migration ${tbl}.${col}:`, e2.message);
+          if (e2) console.error(`Migration ${tbl}.${col}:`, e2.message);
           runNext();
         });
       },
@@ -663,7 +663,7 @@ const ensureCampusTables = async (db) => {
     try {
       await query(db, sql);
     } catch (e) {
-      console.log("Campus table create:", e.message);
+      console.error("Campus table create:", e.message);
     }
   }
 
@@ -688,7 +688,7 @@ const ensureCampusTables = async (db) => {
         console.log(`Added campus_hostels.${col}`);
       }
     } catch (e) {
-      console.log(`campus_hostels.${col}:`, e.message);
+      console.error(`campus_hostels.${col}:`, e.message);
     }
   }
 
@@ -714,7 +714,7 @@ const ensureCampusTables = async (db) => {
         console.log(`Added campus_programs.${col}`);
       }
     } catch (e) {
-      console.log(`campus_programs.${col}:`, e.message);
+      console.error(`campus_programs.${col}:`, e.message);
     }
   }
 
@@ -733,7 +733,7 @@ const ensureCampusTables = async (db) => {
       console.log("program_catalog unique key updated to normalized_name only.");
     }
   } catch (e) {
-    console.log("program_catalog key migration:", e.message);
+    console.error("program_catalog key migration:", e.message);
   }
   try {
     const cols = await query(
@@ -747,7 +747,7 @@ const ensureCampusTables = async (db) => {
       await query(db, `ALTER TABLE campuses ADD COLUMN hostel_available TINYINT(1) NOT NULL DEFAULT 1`);
     }
   } catch (e) {
-    console.log("campuses.hostel_available:", e.message);
+    console.error("campuses.hostel_available:", e.message);
   }
 
   const campusColGuards = [
@@ -790,7 +790,7 @@ const ensureCampusTables = async (db) => {
         console.log(`Added campuses.${col}`);
       }
     } catch (e) {
-      console.log(`campuses.${col}:`, e.message);
+      console.error(`campuses.${col}:`, e.message);
     }
   }
 };
@@ -803,7 +803,7 @@ const ensureProfileRows = async (db) => {
        SELECT id FROM universities WHERE owner_uid IS NOT NULL`,
     );
   } catch (e) {
-    console.log("ensureProfileRows:", e.message);
+    console.error("ensureProfileRows:", e.message);
   }
 };
 
@@ -847,7 +847,7 @@ const syncProgramCatalog = async (db) => {
     );
     console.log("program_catalog synced with display names.");
   } catch (e) {
-    console.log("syncProgramCatalog:", e.message);
+    console.error("syncProgramCatalog:", e.message);
   }
 };
 
@@ -926,7 +926,7 @@ export const initSchema = (db, done) => {
       (err, rows) => {
         if (err || (rows && rows[0].c > 0)) return addCritical();
         db.query(`ALTER TABLE \`${tbl}\` ADD COLUMN \`${col}\` ${def}`, (e2) => {
-          if (e2) console.log(`Critical col ${tbl}.${col}:`, e2.message);
+          if (e2) console.error(`Critical col ${tbl}.${col}:`, e2.message);
           else console.log(`Added column ${tbl}.${col}`);
           addCritical();
         });
@@ -946,7 +946,7 @@ export const initSchema = (db, done) => {
           if (dtype === "varchar") return cb();
           db.query(
             `ALTER TABLE activity_log MODIFY COLUMN action VARCHAR(60) NOT NULL DEFAULT ''`,
-            (e2) => { if (e2) console.log("activity_log.action alter:", e2.message); cb(); },
+            (e2) => { if (e2) console.error("activity_log.action alter:", e2.message); cb(); },
           );
         };
         alterAction(() => {
@@ -978,7 +978,7 @@ export const initSchema = (db, done) => {
                 db.query(
                   `ALTER TABLE \`${tbl}\` CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci`,
                   (e4) => {
-                    if (e4) console.log(`Collation fix ${tbl}:`, e4.message);
+                    if (e4) console.error(`Collation fix ${tbl}:`, e4.message);
                     else console.log(`Fixed collation on ${tbl}`);
                     next();
                   },
@@ -1001,7 +1001,7 @@ export const initSchema = (db, done) => {
     }
     const sql = tables[i++];
     db.query(sql, (err) => {
-      if (err) console.log("Schema error:", err.sqlMessage || err.message);
+      if (err) console.error("Schema error:", err.sqlMessage || err.message);
       runTables();
     });
   };
@@ -1049,7 +1049,7 @@ export const initSchema = (db, done) => {
       `UPDATE universities SET status = 'pending'
        WHERE owner_uid IS NULL AND status = 'approved'`,
       (e2) => {
-        if (e2) console.log("University status correction:", e2.message);
+        if (e2) console.error("University status correction:", e2.message);
         fixCollations();
       }
     );

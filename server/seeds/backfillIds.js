@@ -9,7 +9,7 @@ export const backfillAssignedIds = () => {
      WHERE role IN ('university','campus') AND (assigned_id IS NULL OR assigned_id = '')`,
     (err, rows) => {
       if (err) {
-        console.log("Backfill assigned_id error:", err.message);
+        console.error("Backfill assigned_id error:", err.message);
         return;
       }
       if (!rows.length) return;

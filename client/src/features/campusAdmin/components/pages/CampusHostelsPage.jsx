@@ -34,7 +34,7 @@ import {
   SaveButton,
   SecondaryBtn,
   SectionTitle,
-  StatusPill,
+  DotPill,
   Toggle,
 } from "../ui";
 import { useCampusAdmin } from "../CampusAdminContext";
@@ -390,7 +390,7 @@ function HostelCard({ hostel, onEdit, onDelete }) {
         <div className="flex-1 min-w-0">
           <h4 className="text-sm font-semibold text-slate-800 truncate">{hostel.name}</h4>
           <div className="flex flex-wrap items-center gap-1.5 mt-1">
-            <StatusPill
+            <DotPill
               variant={STATUS_VARIANT[hostel.status] || "draft"}
               label={hostel.status || "draft"}
             />

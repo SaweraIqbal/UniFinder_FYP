@@ -1,4 +1,4 @@
-import { API } from "../../../shared/api/client";
+import { API, authHeaders } from "../../../shared/api/client";
 export async function getProgramHierarchy({ signal } = {}) {
   const res = await fetch(`${API}/api/programs/hierarchy`, { signal });
   const data = await res.json().catch(() => ({}));
@@ -40,21 +40,6 @@ export async function getUniversityById(id) {
   if (!res.ok) return null;
   return res.json();
 }
-
-
-export async function listImages(universityId) {
-  const res = await fetch(`${API}/api/university/${universityId}/images`);
-  return res.json();
-}
-export async function addProgram(payload) {
-  const res = await fetch(`${API}/api/university/programs`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
-  });
-  return { ok: res.ok, data: await res.json() };
-}
-import { authHeaders } from "../../../shared/api/client";
 
 export async function getMe() {
   const res = await fetch(`${API}/api/universities/me`, { headers: authHeaders() });

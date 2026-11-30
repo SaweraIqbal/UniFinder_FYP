@@ -535,8 +535,13 @@ const checkCampus = async (campusId) => {
   return rows.length > 0;
 };
 
-const ownedByRole = (hostel, role) =>
-  hostel?.hostel_type === (role === "campus_hostel" ? "university" : "private");
+const ownedByRole = (hostel, role) => {
+  if (role === "campus_hostel") {
+    // Accept "university" (current) and "campus" (legacy rows)
+    return hostel?.hostel_type === "university" || hostel?.hostel_type === "campus";
+  }
+  return hostel?.hostel_type === "private";
+};
 
 export const createHostel = async (req, res) => {
   try {
@@ -549,8 +554,7 @@ export const createHostel = async (req, res) => {
 
     const campusId = data.campus_id || null;
 
-    if (data.hostel_type !== (req.user.role === "campus_hostel" ? "university" : "private")) {
-      return res.status(403).json({ message: "Hostel category does not match this account." });
+    if (data.hostel_type !== (req.user.role === "campus_hostel" ? "university" : "private")) {      return res.status(403).json({ message: "Hostel category does not match this account." });
     }
 
     if (!(await checkCampus(campusId))) {

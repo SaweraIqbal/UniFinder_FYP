@@ -84,10 +84,19 @@ export default function HostelOwnerDashboard() {
         const fetchedHostels = Array.isArray(data.hostels)
           ? data.hostels
           : [];
+
+        // campus_hostel role owns hostels with type "university".
+        // Also guard legacy rows where type may be stored as "campus" (old data).
+        // hostel role owns "private" hostels.
+        const isCampusType = (h) =>
+          h.hostel_type === "university" || h.hostel_type === "campus";
         const roleHostels = fetchedHostels.filter((hostel) =>
-          campusHostel ? hostel.hostel_type === "university" : hostel.hostel_type === "private"
+          campusHostel ? isCampusType(hostel) : hostel.hostel_type === "private"
         );
-        const list = roleHostels;
+        // Fallback: if type filter still yields nothing but the account has
+        // approved hostels of any type, use the full list to avoid a wrong
+        // redirect to the registration page.
+        const list = roleHostels.length > 0 ? roleHostels : fetchedHostels;
 
         const approvedList = list.filter((hostel) => hostel.status === "approved");
         if (!approvedList.length) {

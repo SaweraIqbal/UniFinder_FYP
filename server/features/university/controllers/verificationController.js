@@ -1,7 +1,6 @@
 import { v4 as uuidv4 } from "uuid";
 import db from "../../../shared/db.js";
-import { sendNotification } from "../../../shared/email/notify.js";
-import { sendRegistrationEmail } from "../../../shared/email/registrationEmail.js";
+import { sendNotification, sendEmail } from "../../../shared/email/emailService.js";
 
 const fileUrl = (files, field) =>
   files && files[field] && files[field][0]
@@ -396,7 +395,7 @@ export const approveRequest = (req, res) => {
                     type: "university_approved",
                   });
 
-                  sendRegistrationEmail({
+                  sendEmail({
                     to: targetEmail,
                     subject: `University Verification Approved — ${app.university_name}`,
                     text:
@@ -475,7 +474,7 @@ export const rejectRequest = (req, res) => {
             type: "university_rejected",
           });
 
-          sendRegistrationEmail({
+          sendEmail({
             to: targetEmail,
             subject: `University Verification — Application Update`,
             text:

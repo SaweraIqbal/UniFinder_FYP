@@ -24,6 +24,7 @@ import {
   getOverviewStats,
   getCampusActivity,
   listApprovedCampusHostels,
+  getCampusFilterOptions,
 } from "./controllers/campusController.js";
 
 import {
@@ -124,6 +125,7 @@ router.delete("/campus/hostels/:hostelId/photos/:photoId",       ...campusAuth, 
 
 router.get("/campuses",                           searchCampuses);
 router.get("/campuses/compare",                   compareCampuses);
+router.get("/campuses/filter-options",            getCampusFilterOptions);
 router.get("/campuses/university/:universityId",  listCampusesByUniversity);
 router.get("/campuses/:id",                       getCampusById);
 router.get("/campuses/:id/hostels",                listApprovedCampusHostels);

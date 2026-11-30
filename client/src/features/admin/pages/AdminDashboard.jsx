@@ -32,9 +32,11 @@ import { setFlash } from "../../../shared/utils/flash.js";
 
 import {
   listVerifications,
+} from "../../auth/api/verification.js";
+import {
   adminListCampusRegistrations,
   adminListProgramRequests,
-} from "../../auth/api/verification.js";
+} from "../api/admin.js";
 import { API } from "../../../shared/api/client";
 
 function renderScreen(screen, navigate) {

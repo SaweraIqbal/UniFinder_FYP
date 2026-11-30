@@ -395,7 +395,7 @@ function SearchBar({ searchValues, onSearchChange, resultsPath = "/homepage" }) 
           setUniversities([...new Set(data.map((u) => u.name).filter(Boolean))]);
         }
       } catch (e) {
-        console.error("Failed to load universities:", e);
+        // silent — university list is non-critical
       }
     })();
   }, []);
@@ -414,7 +414,6 @@ function SearchBar({ searchValues, onSearchChange, resultsPath = "/homepage" }) 
         if (requestId === programRequestRef.current && error.name !== "AbortError") {
           setPrograms([]);
           setProgramError(error.message || "Could not load program suggestions.");
-          console.error("Failed to load program suggestions:", error);
         }
       } finally {
         if (requestId === programRequestRef.current) setProgramLoading(false);

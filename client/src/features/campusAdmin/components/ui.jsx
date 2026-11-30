@@ -7,7 +7,7 @@ const PILL_VARIANTS = {
   draft:    { bg: "bg-gray-100",   dot: "bg-gray-400",   text: "text-gray-600"   },
 };
 
-export function StatusPill({ variant = "draft", label }) {
+export function DotPill({ variant = "draft", label }) {
   const v = PILL_VARIANTS[variant] || PILL_VARIANTS.draft;
   return (
     <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium ${v.bg} ${v.text}`}>

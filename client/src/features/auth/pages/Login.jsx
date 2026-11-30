@@ -106,7 +106,23 @@ function Login() {
         } else if (role === "university") {
           navigate("/university/dashboard", { replace: true });
         } else if (role === "campus") {
-          navigate("/campus/dashboard", { replace: true });
+          try {
+            const campusRes = await fetch(`${API}/api/campus-registrations/mine`, {
+              headers: { Authorization: `Bearer ${data.token}` },
+            });
+            const campusData = campusRes.ok ? await campusRes.json() : null;
+            const reg = campusData?.data ?? null;
+            navigate(
+              reg?.status === "approved"
+                ? "/campus/dashboard"
+                : reg
+                  ? "/campus/registration-status"
+                  : "/campus/register",
+              { replace: true },
+            );
+          } catch {
+            navigate("/campus/dashboard", { replace: true });
+          }
         } else if (role === "hostel" || role === "campus_hostel") {
           try {
             const hostelResponse = await fetch(`${API}/api/hostels/mine`, {
@@ -136,7 +152,6 @@ function Login() {
         toast.error(data.message || "Invalid email or password");
       }
     } catch (error) {
-      console.log("Error:", error);
       toast.error("Server error ");
     } finally {
       setLoading(false);
@@ -181,7 +196,6 @@ function Login() {
       setForgotSent(true);
       toast.success(data.message || "If that email exists, a reset link has been sent.");
     } catch (error) {
-      console.log("Error:", error);
       toast.error("Server error");
     } finally {
       setForgotLoading(false);

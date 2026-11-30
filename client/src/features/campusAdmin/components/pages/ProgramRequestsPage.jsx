@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Plus, X, Info, RefreshCw } from "lucide-react";
 import { toast } from "react-toastify";
-import { Card, PrimaryBtn, SecondaryBtn, StatusPill, SectionTitle, FormInput, FormSelect, FormTextarea } from "../ui";
+import { Card, PrimaryBtn, SecondaryBtn, DotPill, SectionTitle, FormInput, FormSelect, FormTextarea } from "../ui";
 import { listCampusProgramRequests, submitCampusProgramRequest } from "../../../campus/api/campus";
 import { useCampusAdmin } from "../CampusAdminContext";
 
@@ -114,7 +114,7 @@ export default function ProgramRequestsPage() {
                       <td className="px-4 py-3 text-slate-500 whitespace-nowrap tabular-nums">{fmtDate(row.submitted_at)}</td>
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <StatusPill variant={s.variant} label={s.label} />
+                          <DotPill variant={s.variant} label={s.label} />
                           {row.rejection_note && (
                             <div className="relative">
                               <button type="button" onClick={() => setOpenNote(openNote === row.id ? null : row.id)}

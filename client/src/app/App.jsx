@@ -17,7 +17,6 @@ const VerifyEmail                 = lazy(() => import("../features/auth/pages/Ve
 const ProgramSearchResults        = lazy(() => import("../features/search/pages/ProgramSearchResults"));
 const HomePage                    = lazy(() => import("../features/home/pages/homepage.jsx"));
 const StudentProfile              = lazy(() => import("../features/profile/pages/StudentProfile.jsx"));
-const UniversityDocuments         = lazy(() => import("../features/university/pages/UniversityDocuments.jsx"));
 const UniversityDetailPage        = lazy(() => import("../features/university/pages/UniversityDetailPage.jsx"));
 const CampusDetailPage            = lazy(() => import("../features/campus/pages/CampusDetailPage.jsx"));
 const CompareCampusesPage         = lazy(() => import("../features/campus/pages/CompareCampusesPage.jsx"));
@@ -188,14 +187,6 @@ function App() {
                 }
               />
               <Route
-                path="/university"
-                element={
-                  <ProtectedRouteEager role="student">
-                    <UniversityDetailPage />
-                  </ProtectedRouteEager>
-                }
-              />
-              <Route
                 path="/universities/:id"
                 element={
                   <ProtectedRouteEager role="student">
@@ -216,14 +207,6 @@ function App() {
                 element={
                   <ProtectedRouteEager role="student">
                     <CompareCampusesPage />
-                  </ProtectedRouteEager>
-                }
-              />
-              <Route
-                path="/university/documents"
-                element={
-                  <ProtectedRouteEager role="student">
-                    <UniversityDocuments />
                   </ProtectedRouteEager>
                 }
               />

@@ -42,6 +42,13 @@ export const PROGRAM_CATEGORY_SQL = `(
   END
 )`;
 
+// Map frontend display labels to the actual DB ENUM values in programs.level
+// DB ENUM: 'Undergraduate','MS','MPhil','PhD','ADP','Diploma'
+const LEVEL_LABEL_TO_DB = {
+  "MS / MPhil":       ["MS", "MPhil"],
+  "Associate Degree": ["ADP"],
+};
+
 export const buildDistinctProgramSearchQuery = ({ queryText, level, limit }) => {
   const where = [
     "p.status = 'approved'",
@@ -56,8 +63,16 @@ export const buildDistinctProgramSearchQuery = ({ queryText, level, limit }) => 
     values.push(pattern, pattern, pattern);
   }
   if (level) {
-    where.push("p.level = ?");
-    values.push(level);
+    const dbLevels = LEVEL_LABEL_TO_DB[level];
+    if (dbLevels) {
+      // e.g. "MS / MPhil" → WHERE p.level IN ('MS','MPhil')
+      where.push(`p.level IN (${dbLevels.map(() => "?").join(",")})`);
+      values.push(...dbLevels);
+    } else {
+      // Label matches the DB ENUM value directly (Undergraduate, PhD, Diploma)
+      where.push("p.level = ?");
+      values.push(level);
+    }
   }
 
   return {

@@ -33,8 +33,12 @@ export default function ProgramsOffered({ programs = [] }) {
       : name;
     const feeRows = Array.isArray(details.fees) ? details.fees : [];
     const fee = feeRows.length
-      ? feeRows.map((item) => `${item.head}: PKR ${item.amount}${item.frequency ? ` / ${item.frequency}` : ""}`).join(" · ")
-      : program.fee ? `PKR ${program.fee}` : "";
+      ? feeRows.map((item) => `${item.head}: PKR ${Number(item.amount).toLocaleString()}${item.frequency ? ` / ${item.frequency}` : ""}`).join(" · ")
+      : program.fee
+        ? `PKR ${program.fee}`
+        : details.semester_fee
+          ? `PKR ${Number(details.semester_fee).toLocaleString()} / Semester`
+          : "";
     const eligibility = Array.isArray(details.eligibility)
       ? details.eligibility.map((item) => [item.qualification, item.minPct && `${item.minPct}% minimum`, item.subjects].filter(Boolean).join(" · ")).filter(Boolean).join("; ")
       : "";

@@ -26,9 +26,9 @@ export const AuthProvider = ({ children }) => {
       setLoading(false);
       return;
     }
-    setLoading(false);
 
-
+    // Bug 4 fix: keep loading=true until the background refresh resolves so
+    // ProtectedRoute never renders with potentially stale/expired auth data.
     if (parsed?.id) {
       fetch(`${API}/api/auth/user/${parsed.id}`, {
         headers: { Authorization: `Bearer ${token}` },
@@ -60,7 +60,12 @@ export const AuthProvider = ({ children }) => {
         })
         .catch((error) => {
           console.error("Error restoring user session:", error);
+        })
+        .finally(() => {
+          setLoading(false);
         });
+    } else {
+      setLoading(false);
     }
   }, []);
 

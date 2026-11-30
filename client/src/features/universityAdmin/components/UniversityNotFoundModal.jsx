@@ -19,7 +19,7 @@ import { reportMissingUniversity } from "../../../shared/api/client";
 const EMAIL_RE = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
 
 const INPUT_CLS =
-  "w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 text-sm text-gray-800 outline-none transition placeholder:text-gray-400 focus:border-[#c88410] focus:bg-white focus:ring-2 focus:ring-[#c88410]/20";
+  "w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 text-sm text-gray-800 outline-none transition placeholder:text-gray-400 focus:border-orange-500 focus:bg-white focus:ring-2 focus:ring-orange-500/20";
 
 const INPUT_ERROR_CLS =
   "w-full rounded-xl border border-red-300 bg-red-50 px-4 py-2.5 text-sm text-gray-800 outline-none transition placeholder:text-gray-400 focus:border-red-400 focus:bg-white focus:ring-2 focus:ring-red-200";
@@ -165,7 +165,7 @@ export default function UniversityNotFoundModal({
           </p>
           <button
             onClick={onClose}
-            className="w-full rounded-xl bg-[#c88410] py-2.5 text-sm font-semibold text-white hover:bg-[#a86e0d] active:bg-[#8f5e0b] transition-colors focus:outline-none focus:ring-2 focus:ring-[#c88410]/50"
+            className="w-full rounded-xl bg-orange-500 py-2.5 text-sm font-semibold text-white hover:bg-orange-600 active:bg-orange-700 transition-colors focus:outline-none focus:ring-2 focus:ring-orange-500/50"
           >
             Close
           </button>
@@ -186,7 +186,7 @@ export default function UniversityNotFoundModal({
       <div className="w-full max-w-md rounded-2xl bg-white shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
 
         {/* ── Header ────────────────────────────────────────────────────── */}
-        <div className="flex items-start justify-between bg-gradient-to-r from-[#c88410] to-[#a86e0d] px-6 py-5">
+        <div className="flex items-start justify-between bg-gradient-to-r from-orange-500 to-orange-600 px-6 py-5">
           <div>
             <h2 id="modal-title" className="text-base font-semibold text-white">
               University not listed?
@@ -328,7 +328,7 @@ export default function UniversityNotFoundModal({
             <button
               type="submit"
               disabled={submitting}
-              className="flex-1 flex items-center justify-center gap-2 rounded-xl bg-[#c88410] py-2.5 text-sm font-semibold text-white hover:bg-[#a86e0d] active:bg-[#8f5e0b] disabled:opacity-60 disabled:cursor-not-allowed transition-colors focus:outline-none focus:ring-2 focus:ring-[#c88410]/50"
+              className="flex-1 flex items-center justify-center gap-2 rounded-xl bg-orange-500 py-2.5 text-sm font-semibold text-white hover:bg-orange-600 active:bg-orange-700 disabled:opacity-60 disabled:cursor-not-allowed transition-colors focus:outline-none focus:ring-2 focus:ring-orange-500/50"
             >
               {submitting ? (
                 <>

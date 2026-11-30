@@ -969,6 +969,9 @@ export default function CampusDetailPage() {
       return;
     }
 
+    // Bug 7 fix: reset tab to overview whenever the campus id changes
+    setActiveTab("overview");
+
     let active = true;
     let latestRequest = 0;
 
@@ -1048,17 +1051,7 @@ export default function CampusDetailPage() {
     );
   }
 
-  if (loading) {
-    return (
-      <div className="min-h-[60vh] flex items-center justify-center">
-        <div className="flex flex-col items-center gap-3">
-          <div className="w-10 h-10 border-2 border-orange-500 border-t-transparent rounded-full animate-spin" />
-          <p className="text-sm text-gray-400">Loading campus...</p>
-        </div>
-      </div>
-    );
-  }
-
+  // Bug 6 fix: removed duplicate if (loading) block that appeared after if (apiError)
   if (!campus) {
     return (
       <div className="min-h-[60vh] flex flex-col items-center justify-center text-center px-6">

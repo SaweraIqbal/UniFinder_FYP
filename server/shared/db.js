@@ -33,7 +33,6 @@ export const dbReady = new Promise((resolve, reject) => {
     if (err) {
       console.error("DB Connection Failed:", err.message);
       process.exit(1);
-      return reject(err);
     }
     console.log("MySQL Pool Connected Successfully");
     connection.release();

@@ -163,7 +163,6 @@ export default function Universities() {
           setUniversities([]);
         }
       } catch (error) {
-        console.error("fetchUniversities error:", error);
         setUniversities([]);
       } finally {
         setLoading(false);

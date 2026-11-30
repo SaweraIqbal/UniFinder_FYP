@@ -580,12 +580,6 @@ export const adminUpdateCampusRegistrationStatus = async (req, res) => {
       history = [];
     }
 
-    try {
-      history = JSON.parse(reg.history || "[]");
-    } catch {
-      history = [];
-    }
-
     // ==========================================
     // FINAL APPROVAL
     // ==========================================
@@ -822,10 +816,6 @@ export const adminUpdateCampusRegistrationStatus = async (req, res) => {
         }).catch((e) => console.error("Admin resubmission email failed (non-fatal):", e.message));
       }
       return res.json({ message: "Resubmission requested." });
-
-      return res.json({
-        message: "Resubmission requested.",
-      });
 
     }
 

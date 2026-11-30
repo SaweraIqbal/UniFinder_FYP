@@ -31,7 +31,7 @@ export default function VerificationRejectedScreen({
       <div className="text-center mt-6">
         <button
           onClick={onResubmit}
-          className="bg-[#c88410] hover:bg-[#a66d0d] text-white px-6 py-3 rounded-xl font-medium transition"
+          className="bg-orange-500 hover:bg-orange-600 text-white px-6 py-3 rounded-xl font-medium transition"
         >
           Re-submit Application
         </button>

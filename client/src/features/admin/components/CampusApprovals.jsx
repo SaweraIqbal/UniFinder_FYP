@@ -3,11 +3,11 @@ import { RefreshCw, Search, X, FileText, CheckCircle2, XCircle, AlertTriangle, C
 import Modal            from "./Modal.jsx";
 import SharedPill, { getApprovalStages } from "../../../shared/components/StatusPill.jsx";
 import GoogleMapPreview from "../../../shared/components/GoogleMapPreview.jsx";
-import { useToast, ToastContainer } from "./Toast.jsx";
+import { toast } from "react-toastify";
 import {
   adminListCampusRegistrations,
   adminUpdateCampusRegistrationStatus,
-} from "../../auth/api/verification.js";
+} from "../api/admin.js";
 
 const fmtDate = (iso) => {
   if (!iso) return "—";
@@ -467,8 +467,6 @@ function ResubmitModal({ onCancel, onConfirm, loading }) {
 const STATUS_TABS = ["All", "Pending", "Approved", "Rejected"];
 
 export default function CampusApprovals() {
-  const { toasts, showToast, removeToast } = useToast();
-
   const [registrations, setRegistrations] = useState([]);
   const [stats,         setStats]         = useState({ pending: 0, approved: 0, rejected: 0, resubmission: 0, total: 0 });
   const [loading,       setLoading]       = useState(false);
@@ -496,11 +494,11 @@ export default function CampusApprovals() {
       setRegistrations(Array.isArray(data.registrations) ? data.registrations : []);
       if (data.stats) setStats(data.stats);
     } catch (err) {
-      showToast("error", err.message || "Could not load campus registrations.");
+      toast.error(err.message || "Could not load campus registrations.");
     } finally {
       setLoading(false);
     }
-  }, [activeTab, showToast]);
+  }, [activeTab]);
 
   useEffect(() => {
     let mounted = true;
@@ -548,18 +546,17 @@ export default function CampusApprovals() {
       if (!ok) {
 
         if (data?.code === "TIER1_NOT_APPROVED") {
-          showToast("error", "University Admin must approve this campus first.");
+          toast.error("University Admin must approve this campus first.");
           return;
         }
         throw new Error(data?.message || data?.error?.message || "Action failed.");
       }
-
       const labels = { approve: "approved", reject: "rejected", request_resubmission: "resubmission requested" };
-      showToast("success", `Campus ${labels[action] || "updated"} successfully.`);
+      toast.success(`Campus ${labels[action] || "updated"} successfully.`);
       setSelectedId(null);
       await load(activeTab);
     } catch (err) {
-      showToast("error", err.message);
+      toast.error(err.message);
     } finally {
       setActionLoading(null);
     }
@@ -567,7 +564,6 @@ export default function CampusApprovals() {
 
   return (
     <div className="space-y-5">
-      <ToastContainer toasts={toasts} onRemove={removeToast} />
 
       <div>
         <h1 className="text-2xl sm:text-3xl font-bold text-slate-800">Campus Approvals</h1>

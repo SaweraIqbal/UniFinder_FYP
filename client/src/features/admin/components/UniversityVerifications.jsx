@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Search, X, ExternalLink, RefreshCw } from "lucide-react";
 import Modal from "./Modal.jsx";
-import { useToast, ToastContainer } from "./Toast.jsx";
+import { toast } from "react-toastify";
 import {
   listVerifications,
   approveVerification,
@@ -48,12 +48,9 @@ export default function UniversityVerifications() {
   const [actionLoading, setActionLoading] = useState(null);
   const [showRejectModal, setShowRejectModal] = useState(false);
   const [rejectionReason, setRejectionReason] = useState("");
-  const { toasts, showToast, removeToast } = useToast();
 
   const loadRows = useCallback(async (tab) => {
-
     if (!sessionStorage.getItem("token")) return;
-
     setLoadingList(true);
     setRows([]);
     setSelectedId(null);
@@ -64,13 +61,12 @@ export default function UniversityVerifications() {
       if (!ok) throw new Error(data?.message || "Failed to load verifications");
       setRows(Array.isArray(data) ? data : []);
     } catch (err) {
-      showToast("error", err.message || "Could not load verifications.");
+      toast.error(err.message || "Could not load verifications.");
     } finally {
       setLoadingList(false);
     }
 
-  }, [showToast]);
-
+  }, []);
   useEffect(() => {
     let mounted = true;
 
@@ -109,11 +105,11 @@ export default function UniversityVerifications() {
     try {
       const { ok, data } = await approveVerification(selectedId);
       if (!ok) throw new Error(data?.message || "Approval failed.");
-      showToast("success", "University approved successfully.");
+      toast.success("University approved successfully.");
       setSelectedId(null);
       await loadRows(activeTab);
     } catch (err) {
-      showToast("error", err.message);
+      toast.error(err.message);
     } finally {
       setActionLoading(null);
     }
@@ -127,7 +123,7 @@ export default function UniversityVerifications() {
 
   const handleRejectConfirm = async () => {
     if (rejectionReason.trim().length < 10) {
-      showToast("error", "Rejection reason must be at least 10 characters.");
+      toast.error("Rejection reason must be at least 10 characters.");
       return;
     }
     setActionLoading("reject");
@@ -135,11 +131,11 @@ export default function UniversityVerifications() {
     try {
       const { ok, data } = await rejectVerification(selectedId, rejectionReason.trim());
       if (!ok) throw new Error(data?.message || "Rejection failed.");
-      showToast("error", "University application rejected.");
+      toast.error("University application rejected.");
       setSelectedId(null);
       await loadRows(activeTab);
     } catch (err) {
-      showToast("error", err.message);
+      toast.error(err.message);
     } finally {
       setActionLoading(null);
       setRejectionReason("");
@@ -155,7 +151,6 @@ export default function UniversityVerifications() {
 
   return (
     <div className="space-y-5">
-      <ToastContainer toasts={toasts} onRemove={removeToast} />
 
       <div>
         <h1 className="text-2xl sm:text-3xl font-bold text-slate-800">

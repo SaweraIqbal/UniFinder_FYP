@@ -387,37 +387,47 @@ export const forgotPassword = (req, res) => {
       const expiresAt = new Date(Date.now() + 60 * 60 * 1000);
       const resetId = uuidv4();
 
+      // Bug 17 fix: delete all existing unused tokens for this user before inserting a new one.
+      // Without this, clicking "Forgot Password" multiple times accumulates valid tokens,
+      // any of which can be used to reset the password.
       db.query(
-        `INSERT INTO password_reset_tokens (id, user_id, token_hash, expires_at)
-         VALUES (?, ?, ?, ?)`,
-        [resetId, user.id, tokenHash, expiresAt],
-        (insertErr) => {
-          if (insertErr) {
-            console.error("[forgotPassword] token insert error:", insertErr.message);
-            return res.status(200).json({ message: "If that email exists, a reset link has been sent." });
-          }
+        "DELETE FROM password_reset_tokens WHERE user_id = ?",
+        [user.id],
+        () => {
+          // Proceed even if delete errors — inserting a new token is the priority
+          db.query(
+            `INSERT INTO password_reset_tokens (id, user_id, token_hash, expires_at)
+             VALUES (?, ?, ?, ?)`,
+            [resetId, user.id, tokenHash, expiresAt],
+            (insertErr) => {
+              if (insertErr) {
+                console.error("[forgotPassword] token insert error:", insertErr.message);
+                return res.status(200).json({ message: "If that email exists, a reset link has been sent." });
+              }
 
-          const resetUrl = `${emailClientUrl}/reset-password/${token}`;
-          sendEmail({
-            to: normalizedEmail,
-            subject: "Reset your Uni Finder password",
-            text:
-              `Hello ${user.name || "User"},\n\n` +
-              `We received a request to reset your password. Click the link below to set a new one:\n\n` +
-              `${resetUrl}\n\n` +
-              `This link expires in 1 hour. If you did not request this, you can safely ignore this email.\n\n` +
-              `Regards,\nUni Finder Team`,
-            html:
-              `<p>Hello ${user.name || "User"},</p>` +
-              `<p>We received a request to reset your password. Click the link below to set a new one:</p>` +
-              `<p><a href="${resetUrl}">Reset my password</a></p>` +
-              `<p>This link expires in 1 hour. If you did not request this, you can safely ignore this email.</p>` +
-              `<p>Regards,<br>Uni Finder Team</p>`,
-          }).catch((mailErr) => {
-            console.error("Reset email failed (non-fatal):", mailErr.message);
-          });
+              const resetUrl = `${emailClientUrl}/reset-password/${token}`;
+              sendEmail({
+                to: normalizedEmail,
+                subject: "Reset your Uni Finder password",
+                text:
+                  `Hello ${user.name || "User"},\n\n` +
+                  `We received a request to reset your password. Click the link below to set a new one:\n\n` +
+                  `${resetUrl}\n\n` +
+                  `This link expires in 1 hour. If you did not request this, you can safely ignore this email.\n\n` +
+                  `Regards,\nUni Finder Team`,
+                html:
+                  `<p>Hello ${user.name || "User"},</p>` +
+                  `<p>We received a request to reset your password. Click the link below to set a new one:</p>` +
+                  `<p><a href="${resetUrl}">Reset my password</a></p>` +
+                  `<p>This link expires in 1 hour. If you did not request this, you can safely ignore this email.</p>` +
+                  `<p>Regards,<br>Uni Finder Team</p>`,
+              }).catch((mailErr) => {
+                console.error("Reset email failed (non-fatal):", mailErr.message);
+              });
 
-          return res.status(200).json({ message: "If that email exists, a reset link has been sent." });
+              return res.status(200).json({ message: "If that email exists, a reset link has been sent." });
+            },
+          );
         },
       );
     },

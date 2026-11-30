@@ -33,7 +33,7 @@ const UNIVERSITY_RACE_ERROR =
 const NAME_CHARS = /^[A-Za-z .'-]+$/;
 const EMAIL_RE = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/;
 const INPUT_CLS =
-  "w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 text-sm text-gray-800 outline-none transition placeholder:text-gray-400 focus:border-[#c88410] focus:bg-white focus:ring-2 focus:ring-[#c88410]/20";
+  "w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 text-sm text-gray-800 outline-none transition placeholder:text-gray-400 focus:border-orange-500 focus:bg-white focus:ring-2 focus:ring-orange-500/20";
 
 const normalizedName = (value) => value.trim().replace(/\s+/g, " ");
 
@@ -578,7 +578,7 @@ export default function UniversityVerificationForm({
         <button
           type="button"
           onClick={() => setContactModalOpen(true)}
-          className="mt-2 inline-block text-xs text-orange-700 underline hover:text-orange-900 transition-colors focus:outline-none focus:ring-2 focus:ring-[#c88410]/40 rounded"
+          className="mt-2 inline-block text-xs text-orange-700 underline hover:text-orange-900 transition-colors focus:outline-none focus:ring-2 focus:ring-orange-500/40 rounded"
         >
           Can&apos;t find your university? Contact us
         </button>
@@ -662,7 +662,7 @@ export default function UniversityVerificationForm({
               ref={setFieldRef("authorization_letter")}
               type="button"
               onClick={() => fileRef.current?.click()}
-              className="w-full rounded-xl border-2 border-dashed border-gray-200 py-6 text-center transition hover:border-[#c88410] hover:bg-amber-50/40"
+              className="w-full rounded-xl border-2 border-dashed border-gray-200 py-6 text-center transition hover:border-orange-500 hover:bg-amber-50/40"
             >
               <span className="mb-1 block text-2xl">📎</span>
               <span className="block text-sm font-medium text-gray-600">Drag a file here or click to browse</span>

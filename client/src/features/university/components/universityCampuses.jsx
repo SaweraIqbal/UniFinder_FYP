@@ -161,19 +161,27 @@ export default function UniversityCampuses({ universityId }) {
     setFetched(false);
     setApiError(false);
 
+    // Bug 8 fix: use an active flag so a stale response from a previous
+    // universityId can never overwrite data fetched for the current one
+    let active = true;
+
     fetch(`${API}/api/campuses/university/${encodeURIComponent(universityId)}`)
       .then((r) => {
         if (!r.ok) throw new Error("non-ok");
         return r.json();
       })
       .then((data) => {
+        if (!active) return;
         setCampuses(Array.isArray(data) ? data : []);
         setFetched(true);
       })
       .catch(() => {
+        if (!active) return;
         setApiError(true);
         setFetched(true);
       });
+
+    return () => { active = false; };
   }, [universityId]);
 
   const normalizeLive = (c) => {

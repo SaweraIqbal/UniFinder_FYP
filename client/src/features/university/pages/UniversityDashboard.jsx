@@ -19,7 +19,12 @@ export default function UniversityDashboard() {
   const [resubmitting, setResubmitting] = useState(false);
 
   const uid = sessionStorage.getItem("userId");
-  const user = JSON.parse(sessionStorage.getItem("user") || "{}");
+  let user = {};
+  try {
+    user = JSON.parse(sessionStorage.getItem("user") || "{}") || {};
+  } catch {
+    user = {};
+  }
 
   const loadVerification = useCallback(
     async (opts = {}) => {

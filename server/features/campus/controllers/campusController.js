@@ -7,6 +7,14 @@ import { evaluateHostelCompletion } from "../../hostel/hostelCompleteness.js";
 const q = (sql, vals = []) =>
   new Promise((res, rej) => db.query(sql, vals, (e, r) => (e ? rej(e) : res(r))));
 
+const isCampusOwner = async (campusId, userId) => {
+  const rows = await q(
+    "SELECT id FROM campuses WHERE id = ? AND campus_admin_uid = ? LIMIT 1",
+    [campusId, userId]
+  );
+  return rows.length > 0;
+};
+
 const parseJson = (value, fallback) => {
   if (value == null || value === "") return fallback;
   if (typeof value === "object") return value;
@@ -127,6 +135,9 @@ const SAVE_FIELDS = [
 
 export const getMyCampus = (req, res) => {
   const uid = req.params.uid;
+  if (String(uid) !== String(req.user?.id) && req.user?.role !== "admin") {
+    return res.status(403).json({ message: "Forbidden" });
+  }
   db.query(
     `SELECT c.*, u.name AS university_name, u.university_type AS sector,
             u.hec_rank, u.oric_domain, u.campus_count
@@ -135,7 +146,10 @@ export const getMyCampus = (req, res) => {
      WHERE c.campus_admin_uid = ? LIMIT 1`,
     [uid],
     (err, rows) => {
-      if (err) return res.status(500).json({ message: "DB error", error: err.message });
+      if (err) {
+        console.error("getMyCampus DB error:", err.message);
+        return res.status(500).json({ message: "DB error" });
+      }
       if (rows && rows.length > 0) return res.status(200).json(rows[0]);
 
       db.query(
@@ -150,23 +164,12 @@ export const getMyCampus = (req, res) => {
          ORDER BY cr.submittedAt DESC LIMIT 1`,
         [uid],
         (err2, crRows) => {
-          if (err2) return res.status(500).json({ message: "DB error", error: err2.message });
+          if (err2) {
+            console.error("getMyCampus fallback DB error:", err2.message);
+            return res.status(500).json({ message: "DB error" });
+          }
           if (!crRows || !crRows.length) return res.status(200).json(null);
-
-          const r = crRows[0];
-          const newId = uuidv4();
-          db.query(
-            `INSERT INTO campuses
-               (id, university_id, campus_admin_uid, verification_id, name, campus_type,
-                city, province, address, phone, email)
-             VALUES (?,?,?,NULL,?,?,?,?,?,?,?)`,
-            [newId, r.university_id, uid, r.name, r.campus_type,
-              r.city, r.province, r.address, r.phone, r.email],
-            (err3) => {
-              if (err3) console.log("Auto-create campus row:", err3.message);
-              return res.status(200).json({ ...r, id: newId });
-            }
-          );
+          return res.status(200).json(crRows[0]);
         }
       );
     }
@@ -174,10 +177,7 @@ export const getMyCampus = (req, res) => {
 };
 
 export const saveCampus = (req, res) => {
-  const { campus_admin_uid } = req.body;
-  if (!campus_admin_uid) {
-    return res.status(400).json({ message: "campus_admin_uid is required" });
-  }
+  const campus_admin_uid = req.user.id;
 
   db.query(
     `SELECT id, universityId AS university_id
@@ -189,7 +189,7 @@ export const saveCampus = (req, res) => {
     (err, vrows) => {
       if (err) {
         console.error("saveCampus approval check:", err.sqlMessage || err.message);
-        return res.status(500).json({ message: "DB error", error: err.message });
+        return res.status(500).json({ message: "DB error" });
       }
       if (!vrows.length)
         return res.status(403).json({ message: "Your campus is not approved yet." });
@@ -235,7 +235,7 @@ export const saveCampus = (req, res) => {
         (err2, rows) => {
           if (err2) {
             console.error("saveCampus lookup:", err2.sqlMessage || err2.message);
-            return res.status(500).json({ message: "DB error", error: err2.message });
+            return res.status(500).json({ message: "DB error" });
           }
 
           if (rows.length > 0) {
@@ -249,7 +249,7 @@ export const saveCampus = (req, res) => {
               (e3) => {
                 if (e3) {
                   console.error("saveCampus update:", e3.sqlMessage || e3.message);
-                  return res.status(500).json({ message: "DB error", error: e3.message });
+                  return res.status(500).json({ message: "DB error" });
                 }
                 return res.status(200).json({ message: "Campus details updated", id });
               }
@@ -268,7 +268,7 @@ export const saveCampus = (req, res) => {
             (e4) => {
               if (e4) {
                 console.error("saveCampus insert:", e4.sqlMessage || e4.message);
-                return res.status(500).json({ message: "DB error", error: e4.message });
+                return res.status(500).json({ message: "DB error" });
               }
               return res.status(201).json({ message: "Campus details saved", id });
             }
@@ -282,6 +282,9 @@ export const saveCampus = (req, res) => {
 export const getOverviewStats = async (req, res) => {
   const { campusId } = req.params;
   try {
+    if (!(await isCampusOwner(campusId, req.user.id))) {
+      return res.status(403).json({ message: "You can only access stats for your own campus." });
+    }
     const [programs, images, societies, hostels, facilities, profile] = await Promise.all([
       q("SELECT COUNT(*) AS c FROM campus_programs WHERE campus_id=?", [campusId]),
       q("SELECT COUNT(*) AS c FROM campus_images   WHERE campus_id=?", [campusId]),
@@ -321,7 +324,8 @@ export const getOverviewStats = async (req, res) => {
       completeness: { done: doneCount, total: totalSections, sections },
     });
   } catch (e) {
-    return res.status(500).json({ message: "DB error", error: e.message });
+    console.error("getOverviewStats DB error:", e.message);
+    return res.status(500).json({ message: "DB error" });
   }
 };
 
@@ -329,6 +333,9 @@ export const getCampusActivity = async (req, res) => {
   const { campusId } = req.params;
   const limit = Math.min(50, parseInt(req.query.limit, 10) || 10);
   try {
+    if (!(await isCampusOwner(campusId, req.user.id))) {
+      return res.status(403).json({ message: "You can only access activity for your own campus." });
+    }
 
     const campusRows = await q(
       "SELECT university_id FROM campuses WHERE id=? LIMIT 1", [campusId]
@@ -345,7 +352,8 @@ export const getCampusActivity = async (req, res) => {
     );
     return res.json(rows);
   } catch (e) {
-    return res.status(500).json({ message: "DB error", error: e.message });
+    console.error("getCampusActivity DB error:", e.message);
+    return res.status(500).json({ message: "DB error" });
   }
 };
 
@@ -365,7 +373,10 @@ export const listCampusesByUniversity = (req, res) => {
      ORDER BY c.is_main DESC, c.created_at ASC`,
     [req.params.universityId],
     (err, rows) => {
-      if (err) return res.status(500).json({ message: "DB error", error: err.message });
+      if (err) {
+        console.error("listCampusesByUniversity DB error:", err.message);
+        return res.status(500).json({ message: "DB error" });
+      }
       return res.status(200).json(rows);
     }
   );
@@ -404,6 +415,7 @@ export const searchCampuses = async (req, res) => {
       `SELECT
          c.id, c.name, c.campus_type, c.is_main,
          c.city, c.province,
+         c.lat, c.lng,
          c.gender_policy,
          c.hostel_available,
          c.shift_morning, c.shift_evening, c.shift_weekend,
@@ -595,7 +607,7 @@ export const searchCampuses = async (req, res) => {
     return res.status(200).json(result);
   } catch (err) {
     console.error("searchCampuses error:", err);
-    return res.status(500).json({ message: "DB error", error: err.message });
+    return res.status(500).json({ message: "DB error" });
   }
 };
 
@@ -697,7 +709,7 @@ export const compareCampuses = async (req, res) => {
     return res.status(200).json(results.filter(Boolean));
   } catch (e) {
     console.error("compareCampuses error:", e);
-    return res.status(500).json({ message: "DB error", error: e.message });
+    return res.status(500).json({ message: "DB error" });
   }
 };
 
@@ -767,7 +779,8 @@ export const getCampusById = async (req, res) => {
       societies,
     });
   } catch (e) {
-    return res.status(500).json({ message: "DB error", error: e.message });
+    console.error("getCampusById DB error:", e.message);
+    return res.status(500).json({ message: "DB error" });
   }
 };
 
@@ -842,7 +855,7 @@ export const getCampusFilterOptions = async (req, res) => {
     return res.json({ provinces });
   } catch (e) {
     console.error("getCampusFilterOptions error:", e);
-    return res.status(500).json({ message: "DB error", error: e.message });
+    return res.status(500).json({ message: "DB error" });
   }
 };
 
@@ -874,7 +887,7 @@ export const listApprovedCampusHostels = async (req, res) => {
               d.check_in_time, d.check_out_time
        FROM hostels h
        LEFT JOIN hostel_listing_details d ON d.hostel_id = h.id
-       WHERE h.campus_id = ? AND h.status <> 'rejected'
+       WHERE h.campus_id = ? AND h.status = 'approved'
        ORDER BY h.created_at ASC`,
       [campusId]
     );
@@ -1006,7 +1019,7 @@ export const listApprovedCampusHostels = async (req, res) => {
         latitude,
         longitude,
         distance_km: distance,
-        ownership: h.hostel_type === "university" ? "Campus Hostel" : "Private Hostel",
+        ownership: h.hostel_type === "campus" ? "Campus Hostel" : "Private Hostel",
         cover_url: photos[0]?.image_url || null,
         photos,
         about: h.about,
@@ -1141,7 +1154,7 @@ export const listApprovedCampusHostels = async (req, res) => {
           longitude: h.longitude,
           distance_km: h.distance_km,
           ownership:
-            h.hostel_type === "university" ? "Campus Hostel" : "Private Hostel",
+            h.hostel_type === "campus" ? "Campus Hostel" : "Private Hostel",
           nearby: true,
           cover_url: photos[0]?.image_url || null,
           photos,
@@ -1165,9 +1178,6 @@ export const listApprovedCampusHostels = async (req, res) => {
     return res.json([...hostels, ...ownerManagedHostels, ...nearbyHostels]);
   } catch (e) {
     console.error("listApprovedCampusHostels:", e.message);
-    return res.status(500).json({
-      message: "Could not load hostels.",
-      ...(process.env.NODE_ENV !== "production" ? { detail: e.message } : {}),
-    });
+    return res.status(500).json({ message: "Could not load hostels." });
   }
 };

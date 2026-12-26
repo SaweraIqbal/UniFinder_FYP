@@ -1,5 +1,5 @@
-import { Building2, CheckCircle2, Clock, Eye, MapPin, ShieldCheck } from 'lucide-react';
-import { API } from "../../../shared/api/client";
+﻿import { Building2, CheckCircle2, Clock, Eye, MapPin, ShieldCheck } from 'lucide-react';
+import { fileUrl } from "../../../shared/api/client";
 
 
 const money = (value) =>
@@ -127,7 +127,7 @@ export default function ListingPreviewSection({
           <div className="relative h-52 bg-slate-100">
             {cover?.image_url ? (
               <img
-                src={`${API}${cover.image_url}`}
+                src={fileUrl(cover.image_url)}
                 alt={hostel?.name || 'Hostel cover'}
                 className="h-full w-full object-cover"
               />
@@ -140,7 +140,7 @@ export default function ListingPreviewSection({
 
             <span
               className={`absolute left-3 top-3 rounded-full px-3 py-1 text-[11px] font-bold text-white shadow ${
-                isCampus ? 'bg-emerald-700' : 'bg-[#ff6a00]'
+                isCampus ? 'bg-emerald-700' : 'bg-orange-500'
               }`}
             >
               {isCampus ? 'Campus Hostel' : 'Private Hostel'}
@@ -158,7 +158,7 @@ export default function ListingPreviewSection({
               {hostel?.name || 'Your hostel name'}
             </h3>
             <p className="mt-1 flex items-center gap-1.5 text-sm text-slate-500">
-              <MapPin size={14} className="shrink-0 text-[#ff6a00]" />
+              <MapPin size={14} className="shrink-0 text-orange-500" />
               <span className="line-clamp-1">
                 {isCampus
                   ? hostel?.campus_name || 'Campus not linked'
@@ -166,7 +166,7 @@ export default function ListingPreviewSection({
               </span>
             </p>
 
-            <p className="mt-3 text-xl font-extrabold text-[#ff6a00]">
+            <p className="mt-3 text-xl font-extrabold text-orange-500">
               {priceLabel(counts)}
               {counts.rentMin != null && (
                 <span className="text-[11px] font-normal text-slate-400">/mo</span>
@@ -215,7 +215,7 @@ export default function ListingPreviewSection({
               Pending listings stay hidden from students.
             </p>
             <div className="mt-4 flex items-center gap-2 rounded-xl bg-slate-50 p-4 text-sm text-slate-600">
-              <Eye size={18} className="text-[#ff6a00]" />
+              <Eye size={18} className="text-orange-500" />
               {completion?.isLive
                 ? 'Visible in the public hostel carousel.'
                 : 'Hidden until all required details are complete.'}
@@ -249,7 +249,7 @@ export default function ListingPreviewSection({
                       className="flex w-full items-center justify-between gap-3 rounded-xl border border-slate-100 px-4 py-3 text-left text-sm font-medium hover:border-orange-200 hover:bg-orange-50/40"
                     >
                       {item.label}
-                      <span className="text-xs font-semibold text-[#ff6a00]">Add</span>
+                      <span className="text-xs font-semibold text-orange-500">Add</span>
                     </button>
                   </li>
                 ))}

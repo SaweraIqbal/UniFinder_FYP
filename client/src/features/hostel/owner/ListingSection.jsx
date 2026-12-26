@@ -1,4 +1,4 @@
-
+﻿
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import {
@@ -41,9 +41,9 @@ const SECTIONS = [
 const TYPES = ["1-Seater", "2-Seater", "3-Seater", "4-Seater"];
 const card = "rounded-2xl border border-slate-200 bg-white shadow-sm";
 const input =
-  "w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm focus:border-[#ff6a00] focus:outline-none focus:ring-2 focus:ring-orange-200";
+  "w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-200";
 const primary =
-  "rounded-xl bg-[#ff6a00] px-5 py-3 text-sm font-semibold text-white hover:bg-[#e65f00] disabled:opacity-50";
+  "rounded-xl bg-orange-500 px-5 py-3 text-sm font-semibold text-white hover:bg-orange-600 disabled:opacity-50";
 
 const money = (value) =>
   `Rs. ${Number(value || 0).toLocaleString("en-US")}`;
@@ -109,7 +109,7 @@ function AccordionCard({ id, title, open, onToggle, children }) {
         aria-expanded={open}
         className="flex w-full items-center gap-4 p-5 text-left"
       >
-        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#ff6a00] font-semibold text-white">
+        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-orange-500 font-semibold text-white">
           {id}
         </span>
         <span className="flex-1 font-semibold">{title}</span>
@@ -668,20 +668,21 @@ const uploadPhoto = async (file, caption = "") => {
       }
     );
 
-    const result = await response.json();
+    const result = await response.json().catch(() => ({}));
 
     if (!response.ok) {
       throw new Error(result.message || "Upload failed");
     }
 
+    const photosData = await request(`${base}/photos`);
+    setPhotos(Array.isArray(photosData.photos) ? photosData.photos : []);
     toast.success("Photo uploaded successfully");
 
     return result.image_url;
 
   } catch (error) {
     console.error("Photo upload error:", error);
-    toast.error(error.message || "Photo upload failed");
-    return null;
+    throw error;
 
   } finally {
     setBusy(false);
@@ -816,7 +817,7 @@ const uploadPhoto = async (file, caption = "") => {
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-4 rounded-2xl bg-[#0f1729] p-6 text-white">
-        <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#ff6a00]">
+        <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-orange-500">
           <ListChecks size={20} />
         </div>
 

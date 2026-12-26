@@ -1,5 +1,5 @@
 ﻿/**
- * AcademicRecordsSection â€” repeatable academic record cards.
+ * AcademicRecordsSection — repeatable academic record cards.
  * Required record types driven by ACADEMIC_REQUIRED_TYPES[targetLevel].
  */
 import { useState, useEffect } from "react";
@@ -47,6 +47,7 @@ function RecordForm({ draft, onChange, errors, targetLevel }) {
   const needEquiv  = draft.is_olevel;
   const isAwaited  = draft.result_status === "Result awaited";
   const isPHDLevel = targetLevel === "PhD" && draft.level_type === "MS_MPhil";
+  const scoreType = draft.score_type || "cgpa";
 
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -128,7 +129,7 @@ function RecordForm({ draft, onChange, errors, targetLevel }) {
         <div className="flex gap-3">
           {["marks", "cgpa"].map((type) => (
             <label key={type} className="flex items-center gap-1.5 text-xs text-slate-700 cursor-pointer">
-              <input type="radio" checked={draft.score_type === type}
+              <input type="radio" checked={scoreType === type}
                 onChange={() => onChange({ score_type: type })}
                 className="accent-orange-500" />
               {type === "marks" ? "Marks" : "CGPA"}
@@ -137,15 +138,15 @@ function RecordForm({ draft, onChange, errors, targetLevel }) {
         </div>
       </div>
 
-      {draft.score_type === "marks" ? (
+      {scoreType === "marks" ? (
         <>
           <Field label="Marks Obtained" error={errors?.marks_obtained}>
-            <TinyInput type="number" value={draft.marks_obtained || ""}
+            <TinyInput type="number" value={draft.marks_obtained ?? ""}
               onChange={(e) => onChange({ marks_obtained: e.target.value })}
               error={errors?.marks_obtained} placeholder="980" />
           </Field>
           <Field label="Total Marks" error={errors?.marks_total}>
-            <TinyInput type="number" value={draft.marks_total || ""}
+            <TinyInput type="number" value={draft.marks_total ?? ""}
               onChange={(e) => onChange({ marks_total: e.target.value })}
               error={errors?.marks_total} placeholder="1100" />
           </Field>
@@ -153,12 +154,12 @@ function RecordForm({ draft, onChange, errors, targetLevel }) {
       ) : (
         <>
           <Field label="CGPA" error={errors?.cgpa}>
-            <TinyInput type="number" step="0.01" value={draft.cgpa || ""}
+            <TinyInput type="number" step="0.01" value={draft.cgpa ?? ""}
               onChange={(e) => onChange({ cgpa: e.target.value })}
               error={errors?.cgpa} placeholder="3.5" />
           </Field>
           <Field label="Scale (e.g. 4.0)" error={errors?.cgpa_scale}>
-            <TinyInput type="number" step="0.01" value={draft.cgpa_scale || ""}
+            <TinyInput type="number" step="0.01" value={draft.cgpa_scale ?? ""}
               onChange={(e) => onChange({ cgpa_scale: e.target.value })}
               error={errors?.cgpa_scale} placeholder="4.0" />
           </Field>
@@ -232,7 +233,7 @@ function RecordForm({ draft, onChange, errors, targetLevel }) {
 function RecordCard({ record, onEdit, onDelete }) {
   const isExpired = record.result_status === "Result awaited" || record.result_status === "In progress";
   const scoreDisplay = record.score_type === "cgpa"
-    ? `CGPA ${record.cgpa ?? "â€”"}/${record.cgpa_scale ?? "4.0"}`
+    ? `CGPA ${record.cgpa ?? "—"}/${record.cgpa_scale ?? "4.0"}`
     : record.marks_obtained != null
       ? `${record.marks_obtained}/${record.marks_total ?? "?"}`
       : null;
@@ -251,8 +252,8 @@ function RecordCard({ record, onEdit, onDelete }) {
         </div>
         <p className="text-xs text-slate-500 mt-0.5">
           {record.institution}
-          {record.board_university ? ` Â· ${record.board_university}` : ""}
-          {record.start_year ? ` Â· ${record.start_year}â€“${record.end_year || "present"}` : ""}
+          {record.board_university ? ` · ${record.board_university}` : ""}
+          {record.start_year ? ` · ${record.start_year}–${record.end_year || "present"}` : ""}
         </p>
         {scoreDisplay && (
           <p className="text-xs text-slate-600 mt-0.5">{scoreDisplay}</p>

@@ -27,6 +27,7 @@ const PUBLIC_EMAIL_DOMAINS = new Set([
   "yandex.com", "qq.com",
 ]);
 const EMAIL_RE = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/;
+const PASSWORD_REGEX = /^(?=.*[A-Z])(?=.*[a-z])(?=.*\d)(?=.*[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?`~]).{8,}$/;
 const NAME_CHARS_RE = /^[A-Za-z .'-]+$/;
 const PHONE_ERROR = "Please enter a valid Pakistani mobile number (e.g., +92 300 1234567).";
 const LETTER_ERROR = "Only PDF, JPG or PNG files up to 5 MB are allowed.";
@@ -662,10 +663,10 @@ style="box-sizing:border-box;display:block;width:100%;padding:12px;margin:12px 0
 
 export const setUniversityPassword = async (req, res) => {
   const password = String(req.body.password || "");
-  if (password.length < 8 || password.length > 128) {
+  if (password.length > 128 || !PASSWORD_REGEX.test(password)) {
     return res.status(400).type("html").send(htmlPage(
       "Password not accepted",
-      "Choose a password between 8 and 128 characters.",
+      "Password must be 8–128 characters and include an uppercase letter, a lowercase letter, a number, and a special character.",
     ));
   }
   try {

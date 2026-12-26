@@ -58,6 +58,7 @@ const createTransport = () => {
 export const sendEmail = async ({ to, subject, text, html }) => {
   if (!to) throw new Error("sendEmail: 'to' is required.");
   if (!subject) throw new Error("sendEmail: 'subject' is required.");
+  if (!text && !html) throw new Error("sendEmail: at least one of 'text' or 'html' is required.");
 
   const { recipient, overridden, original } = resolveRecipient(to);
   const transport = createTransport();

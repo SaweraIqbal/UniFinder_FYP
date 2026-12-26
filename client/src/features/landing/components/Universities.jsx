@@ -156,13 +156,13 @@ export default function Universities() {
               province: u.province || "Punjab",
               city: u.city || "Pakistan",
               type: u.university_type || u.type || "Private",
-              totalCampuses: u.total_campuses || 1,
+              totalCampuses: u.total_campuses ?? 1,
             })),
           );
         } else {
           setUniversities([]);
         }
-      } catch (error) {
+      } catch {
         setUniversities([]);
       } finally {
         setLoading(false);
@@ -185,8 +185,25 @@ export default function Universities() {
     );
   };
 
-  const handleExplore = (id) => {
-    navigate("/universities/" + id);
+  const handleExplore = async (id) => {
+    try {
+      const response = await fetch(
+        `${API}/api/campuses/university/${encodeURIComponent(id)}`,
+      );
+      if (!response.ok) throw new Error("Could not load university campuses.");
+      const campuses = await response.json();
+      if (!Array.isArray(campuses)) {
+        throw new Error("Invalid campus list received.");
+      }
+
+      if (campuses.length === 1) {
+        navigate(`/campus-detail?id=${encodeURIComponent(campuses[0].id)}`);
+      } else {
+        navigate(`/universities/${id}`);
+      }
+    } catch {
+      toast.error("Unable to load university campuses. Please try again.");
+    }
   };
 
   const scroll = (direction) => {

@@ -1,8 +1,9 @@
 export const API = (import.meta.env.VITE_API_URL || "http://localhost:5000").replace(/\/+$/, "");
 
-export const authHeaders = () => ({
-  Authorization: `Bearer ${sessionStorage.getItem("token")}`,
-});
+export const authHeaders = () => {
+  const token = sessionStorage.getItem("token");
+  return token ? { Authorization: `Bearer ${token}` } : {};
+};
 export const fileUrl = (p) => {
   if (!p) return null;
 
@@ -24,7 +25,8 @@ export async function signup(payload) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
   });
-  return { ok: res.ok, status: res.status, data: await res.json() };
+  const data = await res.json().catch(() => ({}));
+  return { ok: res.ok, status: res.status, data };
 }
 
 export async function resendVerificationEmail(email) {
@@ -33,7 +35,8 @@ export async function resendVerificationEmail(email) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ email }),
   });
-  return { ok: res.ok, status: res.status, data: await res.json() };
+  const data = await res.json().catch(() => ({}));
+  return { ok: res.ok, status: res.status, data };
 }
 
 export async function login(email, password) {
@@ -42,7 +45,8 @@ export async function login(email, password) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ email, password }),
   });
-  return { ok: res.ok, status: res.status, data: await res.json() };
+  const data = await res.json().catch(() => ({}));
+  return { ok: res.ok, status: res.status, data };
 }
 
 export async function reportMissingUniversity(payload) {
@@ -51,5 +55,6 @@ export async function reportMissingUniversity(payload) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
   });
-  return { ok: res.ok, status: res.status, data: await res.json() };
+  const data = await res.json().catch(() => ({}));
+  return { ok: res.ok, status: res.status, data };
 }

@@ -1,4 +1,4 @@
-import { BookOpen, ChevronRight, Clock, Mail, MapPin, Zap } from "lucide-react";
+import { BookOpen, ChevronRight, Clock, Mail, Zap, CheckCircle2 } from "lucide-react";
 import { useUniversityAdmin } from "./UniversityAdminContext";
 import { EmptyState, PageHeader, StatCard, StatusChip, formatDate, formatShortDate } from "./ui";
 
@@ -160,19 +160,16 @@ export default function OverviewSection() {
           {
             label: "Campuses",
             value: loadingMe ? null : (uni.campus_count ?? "—"),
-            icon: <MapPin className="w-4 h-4" />,
           },
           {
             label: "Programs",
             value: loadingStats ? null : (stats?.program_count ?? "—"),
-            icon: <BookOpen className="w-4 h-4" />,
           },
           {
             label: "Active Students",
             value: loadingMe ? null : Number(uni.active_students ?? 0).toLocaleString(),
-            icon: <MapPin className="w-4 h-4" />,
           },
-        ].map(({ label, value, icon }) => (
+        ].map(({ label, value }) => (
           <div key={label} className="bg-white rounded-2xl p-5 shadow-sm border border-slate-100">
             <p className="text-xs font-medium text-slate-500 uppercase tracking-wide mb-1">
               {label}
@@ -180,7 +177,7 @@ export default function OverviewSection() {
             {value === null ? (
               <div className="h-8 w-16 rounded bg-slate-100 animate-pulse mt-1" />
             ) : (
-              <p className="text-2xl font-bold text-slate-800">{value}</p>
+              <p className="text-2xl font-semibold text-slate-800">{value}</p>
             )}
           </div>
         ))}
@@ -235,7 +232,10 @@ export default function OverviewSection() {
           <h2 className="text-sm font-semibold text-slate-800">Pending Actions</h2>
         </div>
         {!loadingStats && pendingPrograms === 0 ? (
-          <EmptyState message="No pending actions. All clear!" icon="✅" />
+          <EmptyState
+            message="No pending actions. All clear!"
+            icon={<CheckCircle2 className="w-10 h-10 text-green-400" strokeWidth={1.5} />}
+          />
         ) : loadingStats ? (
           <div className="p-5">
             <div className="h-4 w-48 rounded bg-slate-100 animate-pulse" />

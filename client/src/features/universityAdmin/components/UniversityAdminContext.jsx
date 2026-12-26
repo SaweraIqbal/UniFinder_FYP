@@ -104,7 +104,7 @@ export function UniversityAdminProvider({
       if (!ok) return;
       setCampusRequests(Array.isArray(data.registrations) ? data.registrations : []);
     } catch {
-
+      // Keep the dashboard usable when campus requests cannot be loaded.
     } finally {
       setLoadingCampusRequests(false);
     }

@@ -2,7 +2,6 @@ import "dotenv/config";
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
-import rateLimit from "express-rate-limit";
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -41,7 +40,8 @@ app.use(cors({
 }));
 app.use(express.json());
 
-const studentUploadsDir = path.join(__dirname, "uploads", "students");
+const uploadsRootDir = path.join(__dirname, "uploads");
+const studentUploadsDir = path.join(uploadsRootDir, "students");
 const legacyStudentAvatarDirs = [
   path.join(studentUploadsDir, "avatars"),
   path.join(__dirname, "shared", "uploads", "students", "avatars"),
@@ -67,16 +67,44 @@ app.use("/uploads/students", (req, res, next) => {
   });
 });
 
-app.use("/uploads", express.static(path.join(__dirname, "uploads")));
-
 app.use(
   "/uploads/universities",
-  express.static(path.join(__dirname, "uploads", "universities"), {
+  express.static(path.join(uploadsRootDir, "universities"), {
     maxAge: "365d",
     immutable: true,
     etag: true,
   }),
 );
+app.use(
+  "/uploads/campuses",
+  express.static(path.join(uploadsRootDir, "campuses")),
+);
+app.use(
+  "/uploads/hostels/photos",
+  express.static(path.join(uploadsRootDir, "hostels", "photos")),
+);
+app.use(
+  "/uploads/hostels/campus",
+  express.static(path.join(uploadsRootDir, "hostels", "campus")),
+);
+
+// Legacy root-level images only (e.g., seeded campus/university gallery photos).
+// Subdirectories and non-image files (PDFs, docs, student/hostel documents) are never served here.
+app.get("/uploads/:filename", (req, res) => {
+  const { filename } = req.params;
+  if (!/^[a-zA-Z0-9._-]+\.(?:png|jpe?g|webp|gif)$/i.test(filename)) {
+    return res.sendStatus(404);
+  }
+  const resolvedRoot = path.resolve(uploadsRootDir) + path.sep;
+  const filePath = path.resolve(uploadsRootDir, path.basename(filename));
+  if (!filePath.startsWith(resolvedRoot) || !fs.existsSync(filePath)) {
+    return res.sendStatus(404);
+  }
+  return res.sendFile(filePath, (error) => {
+    if (!error || res.headersSent) return;
+    res.sendStatus(error.statusCode === 404 ? 404 : 500);
+  });
+});
 
 dbReady
   .then(() => {
@@ -107,9 +135,16 @@ dbReady
       const cleanupTimer = setInterval(cleanupExpiredSignups, 5 * 60 * 1000);
       cleanupTimer.unref();
 
-      seedSuperAdmin()
+      const seedChain = process.env.SEED_ADMIN === "true"
+        ? seedSuperAdmin()
+        : Promise.resolve();
+      seedChain
         .then(() => seedUniversities())
-        .then(() => seedPrograms())
+        .then(() => {
+          if (process.env.RUN_SEED === "true") {
+            return seedPrograms();
+          }
+        })
         .catch((seedErr) => console.error("Seed failed:", seedErr));
       setTimeout(backfillAssignedIds, 1500);
     });
@@ -117,14 +152,6 @@ dbReady
   .catch((error) => {
     console.error("Database initialization failed:", error.message);
   });
-
-app.use("/api/auth", rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 20,                   // 20 attempts per window per IP
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: { message: "Too many requests, please try again later." },
-}));
 
 app.use("/api/auth", authRoutes);
 app.use("/api", dashboardRoutes);
@@ -137,14 +164,9 @@ app.use("/api/hostels", hostelModuleRoutes);
 app.use("/api/hostels", hostelProfileRoutes);
 app.use("/api/student", studentProfileRoutes);
 
-app.use(
-  "/uploads/hostels/photos",
-  express.static(path.resolve("uploads/hostels/photos"))
-);
-
-// NOTE: /uploads/students/{userId}/ subdirs are intentionally NOT served as static.
-// Sensitive documents (CNIC, transcripts) are only served through the
-// authenticated /api/student/files/:filename endpoint.
+// NOTE: Sensitive documents (student CNIC/transcripts, hostel verification docs,
+// campus registration PDFs, university verification docs, authorization letters)
+// are NOT served as static files. They are served only via authenticated API routes.
 
 app.use((err, req, res, next) => {
   if (err) {

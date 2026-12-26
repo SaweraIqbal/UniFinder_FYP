@@ -2,8 +2,18 @@ import { v4 as uuidv4 } from "uuid";
 import db from "../../../shared/db.js";
 import { sendNotification, sendEmail } from "../../../shared/email/emailService.js";
 
+const escapeHtml = (value) =>
+  String(value ?? "").replace(/[&<>"']/g, (character) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;",
+  })[character]);
+
 export const submitCampusRequest = (req, res) => {
-  const { campus_admin_uid, university_id, campus_name, city, address, contact_no } = req.body;
+  const campus_admin_uid = req.user.id;
+  const { university_id, campus_name, city, address, contact_no } = req.body;
   if (!campus_admin_uid || !university_id || !campus_name) {
     return res
       .status(400)
@@ -16,7 +26,10 @@ export const submitCampusRequest = (req, res) => {
      VALUES (?,?,?,?,?,?,?, 'pending')`,
     [id, campus_admin_uid, university_id, campus_name, city || null, address || null, contact_no || null],
     (err) => {
-      if (err) return res.status(500).json({ message: "DB error", error: err.message });
+      if (err) {
+        console.error("submitCampusRequest DB error:", err.message);
+        return res.status(500).json({ message: "DB error" });
+      }
 
       // Notify the campus admin that their request was received
       db.query(
@@ -26,6 +39,8 @@ export const submitCampusRequest = (req, res) => {
           if (!userErr && userRows.length) {
             const adminEmail = userRows[0].email;
             const adminName = userRows[0].name || "Admin";
+            const safeAdminName = escapeHtml(adminName);
+            const safeCampusName = escapeHtml(campus_name);
             sendEmail({
               to: adminEmail,
               subject: "Campus Registration Request Received",
@@ -35,8 +50,8 @@ export const submitCampusRequest = (req, res) => {
                 `We will notify you once a decision is made.\n\n` +
                 `Regards,\nUni Finder Team`,
               html:
-                `<p>Dear ${adminName},</p>` +
-                `<p>Your campus registration request for <strong>"${campus_name}"</strong> has been received and is now pending review by the university admin.</p>` +
+                `<p>Dear ${safeAdminName},</p>` +
+                `<p>Your campus registration request for <strong>"${safeCampusName}"</strong> has been received and is now pending review by the university admin.</p>` +
                 `<p>We will notify you once a decision is made.</p>` +
                 `<p>Regards,<br>Uni Finder Team</p>`,
             }).catch((e) => console.error("Campus submit email failed (non-fatal):", e.message));
@@ -49,6 +64,8 @@ export const submitCampusRequest = (req, res) => {
               [university_id],
               (uniErr, uniRows) => {
                 if (!uniErr && uniRows.length) {
+                  const safeUniversityAdminName = escapeHtml(uniRows[0].name || "University Admin");
+                  const safeCity = escapeHtml(city || "—");
                   sendEmail({
                     to: uniRows[0].email,
                     subject: "New Campus Registration Request",
@@ -59,9 +76,9 @@ export const submitCampusRequest = (req, res) => {
                       `City: ${city || "—"}\n\n` +
                       `Please review it in your dashboard.`,
                     html:
-                      `<p>Hello ${uniRows[0].name || "University Admin"},</p>` +
+                      `<p>Hello ${safeUniversityAdminName},</p>` +
                       `<p>A new campus registration request has been submitted:</p>` +
-                      `<p>Campus: <strong>${campus_name}</strong><br>City: ${city || "—"}</p>` +
+                      `<p>Campus: <strong>${safeCampusName}</strong><br>City: ${safeCity}</p>` +
                       `<p>Please review it in your dashboard.</p>`,
                   }).catch((e) => console.error("Uni admin notify email failed (non-fatal):", e.message));
                 }
@@ -82,6 +99,9 @@ export const submitCampusRequest = (req, res) => {
 
 export const getMyCampusRequest = (req, res) => {
   const uid = req.params.uid;
+  if (String(uid) !== String(req.user?.id) && req.user?.role !== "admin") {
+    return res.status(403).json({ message: "Forbidden" });
+  }
   db.query(
     `SELECT cr.id, cr.status, cr.officialName AS campus_name, cr.universityId AS university_id,
             cr.city, cr.address, cr.phone AS contact_no, cr.submittedAt AS created_at,
@@ -92,7 +112,10 @@ export const getMyCampusRequest = (req, res) => {
      ORDER BY cr.submittedAt DESC LIMIT 1`,
     [uid],
     (err, rows) => {
-      if (err) return res.status(500).json({ message: "DB error", error: err.message });
+      if (err) {
+        console.error("getMyCampusRequest DB error:", err.message);
+        return res.status(500).json({ message: "DB error" });
+      }
       return res.status(200).json(rows[0] || null);
     }
   );
@@ -100,6 +123,9 @@ export const getMyCampusRequest = (req, res) => {
 
 export const listCampusRequestsForOwner = (req, res) => {
   const { ownerUid } = req.params;
+  if (String(ownerUid) !== String(req.user?.id) && req.user?.role !== "admin") {
+    return res.status(403).json({ message: "Forbidden" });
+  }
   const { status } = req.query;
   const base = `
     SELECT cv.*, s.name AS admin_name, s.email AS admin_email
@@ -112,17 +138,21 @@ export const listCampusRequestsForOwner = (req, res) => {
     ? `${base} AND cv.status = ? ORDER BY cv.created_at DESC`
     : `${base} ORDER BY cv.created_at DESC`;
   db.query(sql, status ? [ownerUid, status] : [ownerUid], (err, rows) => {
-    if (err) return res.status(500).json({ message: "DB error", error: err.message });
+    if (err) {
+      console.error("listCampusRequestsForOwner DB error:", err.message);
+      return res.status(500).json({ message: "DB error" });
+    }
     return res.status(200).json(rows);
   });
 };
 
 const loadRequest = (id, cb) =>
   db.query(
-    `SELECT cv.*, s.email AS admin_email, s.name AS admin_name, u.name AS university_name
+    `SELECT cv.*, s.email AS admin_email, s.name AS admin_name,
+            u.name AS university_name, u.owner_uid AS university_owner_uid
      FROM campus_verification cv
      JOIN Student_signup s ON s.id = cv.campus_admin_uid
-     LEFT JOIN universities u ON u.id = cv.university_id
+     JOIN universities u ON u.id = cv.university_id
      WHERE cv.id = ?`,
     [id],
     cb
@@ -132,15 +162,24 @@ export const approveCampusRequest = (req, res) => {
   const { id } = req.params;
   const reviewerUid = req.user?.id || null;
   loadRequest(id, (err, rows) => {
-    if (err) return res.status(500).json({ message: "DB error", error: err.message });
+    if (err) {
+      console.error("approveCampusRequest lookup failed:", err.message);
+      return res.status(500).json({ message: "DB error" });
+    }
     if (!rows.length) return res.status(404).json({ message: "Request not found" });
     const r = rows[0];
+    if (String(r.university_owner_uid) !== String(req.user.id)) {
+      return res.status(403).json({ message: "You can only review requests for your own university." });
+    }
     db.query(
       `UPDATE campus_verification
        SET status='approved', reject_reason=NULL, reviewed_by=?, reviewed_at=NOW() WHERE id=?`,
       [reviewerUid, id],
       (err2) => {
-        if (err2) return res.status(500).json({ message: "DB error", error: err2.message });
+        if (err2) {
+          console.error("approveCampusRequest update failed:", err2.message);
+          return res.status(500).json({ message: "DB error" });
+        }
         sendNotification({
           recipientUid: r.campus_admin_uid,
           recipientEmail: r.admin_email,
@@ -166,15 +205,24 @@ export const rejectCampusRequest = (req, res) => {
     return res.status(400).json({ message: "A rejection reason is required" });
   }
   loadRequest(id, (err, rows) => {
-    if (err) return res.status(500).json({ message: "DB error", error: err.message });
+    if (err) {
+      console.error("rejectCampusRequest lookup failed:", err.message);
+      return res.status(500).json({ message: "DB error" });
+    }
     if (!rows.length) return res.status(404).json({ message: "Request not found" });
     const r = rows[0];
+    if (String(r.university_owner_uid) !== String(req.user.id)) {
+      return res.status(403).json({ message: "You can only review requests for your own university." });
+    }
     db.query(
       `UPDATE campus_verification
        SET status='rejected', reject_reason=?, reviewed_by=?, reviewed_at=NOW() WHERE id=?`,
       [reason.trim(), reviewerUid, id],
       (err2) => {
-        if (err2) return res.status(500).json({ message: "DB error", error: err2.message });
+        if (err2) {
+          console.error("rejectCampusRequest update failed:", err2.message);
+          return res.status(500).json({ message: "DB error" });
+        }
         sendNotification({
           recipientUid: r.campus_admin_uid,
           recipientEmail: r.admin_email,

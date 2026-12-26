@@ -68,6 +68,7 @@ export function CampusAdminProvider({
           setImages(Array.isArray(imgs) ? imgs : []);
           setPrograms(Array.isArray(progs) ? progs : []);
         } catch {
+          // Keep the campus dashboard usable when optional images or programs fail to load.
 
         }
       }
@@ -90,7 +91,7 @@ export function CampusAdminProvider({
       const response = await fetch(`${API}/api/hostels/review-queue`, { headers: authHeaders() });
       if (!response.ok) return;
       const data = await response.json();
-      setHostelRequestCount((data.hostels || []).filter((hostel) => hostel.status.startsWith("pending_")).length);
+      setHostelRequestCount((data.hostels || []).filter((hostel) => String(hostel.status || "").startsWith("pending_")).length);
     } catch { /* badge refresh is non-blocking */ }
   }, []);
 

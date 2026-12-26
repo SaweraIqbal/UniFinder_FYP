@@ -209,7 +209,7 @@ export function EmptyState({ icon: Icon, message }) {
 }
 
 export function ProgressBar({ value, max = 100, className = "" }) {
-  const pct = Math.round((value / max) * 100);
+  const pct = max > 0 ? Math.min(100, Math.max(0, Math.round((value / max) * 100))) : 0;
   return (
     <div className={`w-full bg-slate-100 rounded-full h-2 overflow-hidden ${className}`}>
       <div

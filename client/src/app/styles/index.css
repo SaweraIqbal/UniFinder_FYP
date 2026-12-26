@@ -5,9 +5,67 @@
 @layer base {
   html {
     scroll-behavior: smooth;
+    font-size: 16px;
   }
   body {
-    @apply font-sans text-gray-900 antialiased selection:bg-orange-500 selection:text-white;
+    @apply font-sans text-slate-800 antialiased selection:bg-orange-500 selection:text-white;
+    font-feature-settings: "kern" 1, "liga" 1;
+    -webkit-text-size-adjust: 100%;
+  }
+  h1, h2, h3, h4, h5, h6 {
+    @apply text-slate-800 font-semibold leading-tight;
+  }
+  /* Global consistent heading scale */
+  h1 { @apply text-2xl sm:text-3xl; }
+  h2 { @apply text-xl sm:text-2xl; }
+  h3 { @apply text-lg; }
+  p  { @apply text-sm leading-relaxed text-slate-600; }
+}
+
+/* ── Global button standards ─────────────────────────────────────────────── */
+@layer components {
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2
+           bg-orange-500 text-white text-sm font-semibold
+           rounded-xl px-4 py-2.5
+           hover:bg-orange-600 active:scale-95
+           transition-all duration-150
+           focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-400;
+  }
+  .btn-secondary {
+    @apply inline-flex items-center justify-center gap-2
+           border border-orange-500 text-orange-500 text-sm font-medium
+           rounded-xl px-4 py-2.5
+           hover:bg-orange-50 active:scale-95
+           transition-all duration-150
+           focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-300;
+  }
+  .btn-ghost {
+    @apply inline-flex items-center justify-center gap-2
+           text-slate-600 text-sm font-medium
+           rounded-xl px-4 py-2.5
+           hover:bg-slate-100 active:scale-95
+           transition-all duration-150
+           focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-300;
+  }
+  .input-field {
+    @apply w-full px-3.5 py-2.5 text-sm text-slate-800 bg-white
+           border border-slate-200 rounded-xl
+           placeholder:text-slate-400
+           focus:outline-none focus:ring-2 focus:ring-orange-300 focus:border-orange-400
+           transition-all duration-150;
+  }
+  .card {
+    @apply bg-white rounded-2xl border border-slate-100 shadow-sm;
+  }
+  .page-title {
+    @apply text-xl font-semibold text-slate-800;
+  }
+  .section-title {
+    @apply text-base font-semibold text-slate-800;
+  }
+  .label-sm {
+    @apply text-xs font-medium text-slate-500 uppercase tracking-wide;
   }
 }
 

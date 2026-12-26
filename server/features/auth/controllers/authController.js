@@ -147,7 +147,7 @@ export const signup = (req, res) => {
   db.query(
     "SELECT id FROM Student_signup WHERE LOWER(email) = ? LIMIT 1",
     [normalizedEmail],
-    (dupErr, dupRows) => {
+    async (dupErr, dupRows) => {
       if (dupErr) {
         console.error("[signup] duplicate-check DB error:", dupErr.message);
         return res.status(500).json({ message: "Server error, please try again" });
@@ -157,7 +157,13 @@ export const signup = (req, res) => {
       }
 
       const userId = uuidv4();
-      const hashedPassword = bcrypt.hashSync(password, 10);
+      let hashedPassword;
+      try {
+        hashedPassword = await bcrypt.hash(password, 10);
+      } catch (hashErr) {
+        console.error("[signup] password hashing error:", hashErr.message);
+        return res.status(500).json({ message: "Server error, please try again" });
+      }
       const assignedId = assignedIdFor(role, userId);
       const verificationExpiresAt = new Date(Date.now() + VERIFICATION_TOKEN_TTL_MS);
 
@@ -406,6 +412,7 @@ export const forgotPassword = (req, res) => {
               }
 
               const resetUrl = `${emailClientUrl}/reset-password/${token}`;
+              const safeName = escapeHtml(user.name || "User");
               sendEmail({
                 to: normalizedEmail,
                 subject: "Reset your Uni Finder password",
@@ -416,7 +423,7 @@ export const forgotPassword = (req, res) => {
                   `This link expires in 1 hour. If you did not request this, you can safely ignore this email.\n\n` +
                   `Regards,\nUni Finder Team`,
                 html:
-                  `<p>Hello ${user.name || "User"},</p>` +
+                  `<p>Hello ${safeName},</p>` +
                   `<p>We received a request to reset your password. Click the link below to set a new one:</p>` +
                   `<p><a href="${resetUrl}">Reset my password</a></p>` +
                   `<p>This link expires in 1 hour. If you did not request this, you can safely ignore this email.</p>` +
@@ -437,7 +444,7 @@ export const forgotPassword = (req, res) => {
 export const resetPassword = (req, res) => {
   const { token, password } = req.body;
 
-  if (!token) {
+  if (typeof token !== "string" || !token.trim()) {
     return res.status(400).json({ message: "Reset token is required" });
   }
   if (!password) {
@@ -447,7 +454,7 @@ export const resetPassword = (req, res) => {
     return res.status(400).json({ message: "Password must be at least 8 characters and include an uppercase letter, a lowercase letter, a number, and a special character" });
   }
 
-  const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
+  const tokenHash = crypto.createHash("sha256").update(token.trim()).digest("hex");
 
   db.query(
     `SELECT prt.id, prt.user_id, prt.expires_at, prt.used_at
@@ -455,7 +462,7 @@ export const resetPassword = (req, res) => {
      WHERE prt.token_hash = ? AND prt.used_at IS NULL AND prt.expires_at > NOW()
      LIMIT 1`,
     [tokenHash],
-    (err, rows) => {
+    async (err, rows) => {
       if (err) {
         console.error("[resetPassword] DB error:", err.message);
         return res.status(500).json({ message: "Server error, please try again" });
@@ -465,7 +472,13 @@ export const resetPassword = (req, res) => {
       }
 
       const resetRecord = rows[0];
-      const hashedPassword = bcrypt.hashSync(password, 10);
+      let hashedPassword;
+      try {
+        hashedPassword = await bcrypt.hash(password, 10);
+      } catch (hashErr) {
+        console.error("[resetPassword] password hashing error:", hashErr.message);
+        return res.status(500).json({ message: "Server error, please try again" });
+      }
 
       db.query(
         "UPDATE Student_signup SET password = ? WHERE id = ?",

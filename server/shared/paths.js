@@ -17,11 +17,14 @@ export const PROJECT_ROOT = path.resolve(BACKEND_ROOT, "..");
  * path first, then look for the same file name inside the folder it belongs to.
  */
 export function resolveStoredFile(storedPath, baseDir) {
-  if (!storedPath) return null;
+  if (!storedPath || !baseDir) return null;
+  const resolvedBase = path.resolve(baseDir);
+  const basePrefix = resolvedBase.endsWith(path.sep) ? resolvedBase : resolvedBase + path.sep;
   const direct = path.resolve(storedPath);
-  if (fs.existsSync(direct)) return direct;
-  const fileName = String(storedPath).split(/[\\/]/).pop();
-  if (!fileName) return null;
-  const fallback = path.join(baseDir, fileName);
+  if (direct.startsWith(basePrefix) && fs.existsSync(direct)) return direct;
+  const fileName = path.basename(String(storedPath).split(/[\\/]/).pop() || "");
+  if (!fileName || fileName === "." || fileName === "..") return null;
+  const fallback = path.resolve(resolvedBase, fileName);
+  if (!fallback.startsWith(basePrefix)) return null;
   return fs.existsSync(fallback) ? fallback : null;
 }

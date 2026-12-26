@@ -11,9 +11,12 @@
     "build": "npm --prefix client run build",
     "lint": "npm --prefix client run lint",
     "test": "npm --prefix server test",
+    "test:e2e": "playwright test",
+    "test:e2e:report": "playwright show-report testcasesFolder/playwright-report",
     "server": "npm --prefix server run serve"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "concurrently": "^10.0.7"
   }
 }

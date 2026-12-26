@@ -4,12 +4,12 @@ export const CAMPUS_DEFAULT_IMAGE =
   "https://images.unsplash.com/photo-1562774053-701939374585?w=1200&auto=format&fit=crop&q=80";
 
 export async function getMyCampusRequest(uid) {
-  const res = await fetch(`${API}/api/campus/request/${uid}`);
-  return res.json();
+  const res = await fetch(`${API}/api/campus/request/${uid}`, { headers: authHeaders() });
+  return res.json().catch(() => ({}));
 }
 export async function getMyCampus(uid) {
-  const res = await fetch(`${API}/api/campus/${uid}/profile`);
-  return res.json();
+  const res = await fetch(`${API}/api/campus/${uid}/profile`, { headers: authHeaders() });
+  return res.json().catch(() => ({}));
 }
 export async function saveCampus(payload) {
   const res = await fetch(`${API}/api/campus/profile`, {
@@ -17,25 +17,25 @@ export async function saveCampus(payload) {
     headers: { ...authHeaders(), "Content-Type": "application/json" },
     body: JSON.stringify(payload),
   });
-  return { ok: res.ok, data: await res.json() };
+  return { ok: res.ok, data: await res.json().catch(() => ({})) };
 }
 
 export async function getCampusOverviewStats(campusId) {
   const res = await fetch(`${API}/api/campus/${campusId}/overview-stats`, {
     headers: authHeaders(),
   });
-  return res.json();
+  return res.json().catch(() => ({}));
 }
 export async function getCampusActivity(campusId, limit = 10) {
   const res = await fetch(`${API}/api/campus/${campusId}/activity?limit=${limit}`, {
     headers: authHeaders(),
   });
-  return res.json();
+  return res.json().catch(() => ({}));
 }
 
 export async function listCampusImages(campusId) {
   const res = await fetch(`${API}/api/campus/${campusId}/images`);
-  return res.json();
+  return res.json().catch(() => ({}));
 }
 export async function addCampusImage(formData) {
   const campusId = formData.get("campus_id");
@@ -45,7 +45,7 @@ export async function addCampusImage(formData) {
     headers: authHeaders(),
     body: formData,
   });
-  return { ok: res.ok, data: await res.json() };
+  return { ok: res.ok, data: await res.json().catch(() => ({})) };
 }
 export async function addCampusImageLink(payload) {
   const res = await fetch(`${API}/api/campus/${encodeURIComponent(payload.campus_id)}/images`, {
@@ -53,31 +53,31 @@ export async function addCampusImageLink(payload) {
     headers: { ...authHeaders(), "Content-Type": "application/json" },
     body: JSON.stringify(payload),
   });
-  return { ok: res.ok, data: await res.json() };
+  return { ok: res.ok, data: await res.json().catch(() => ({})) };
 }
 export async function deleteCampusImage(imageId) {
   const res = await fetch(`${API}/api/campus/images/${imageId}`, {
     method: "DELETE",
     headers: authHeaders(),
   });
-  return { ok: res.ok, data: await res.json() };
+  return { ok: res.ok, data: await res.json().catch(() => ({})) };
 }
 export async function featureCampusImage(imageId) {
   const res = await fetch(`${API}/api/campus/images/${imageId}/feature`, {
     method: "PUT", headers: authHeaders(),
   });
-  return { ok: res.ok, data: await res.json() };
+  return { ok: res.ok, data: await res.json().catch(() => ({})) };
 }
 
 export async function listCampusPrograms(campusId) {
   const res = await fetch(`${API}/api/campus/${campusId}/programs`);
-  return res.json();
+  return res.json().catch(() => ({}));
 }
 
 export async function listUniversityApprovedPrograms(universityId) {
   const res = await fetch(`${API}/api/universities/${universityId}/programs/approved`);
   if (!res.ok) return [];
-  return res.json();
+  return res.json().catch(() => ({}));
 }
 export async function addCampusProgram(payload) {
   const res = await fetch(`${API}/api/campus/programs`, {
@@ -85,21 +85,21 @@ export async function addCampusProgram(payload) {
     headers: { ...authHeaders(), "Content-Type": "application/json" },
     body: JSON.stringify(payload),
   });
-  return { ok: res.ok, data: await res.json() };
+  return { ok: res.ok, data: await res.json().catch(() => ({})) };
 }
 export async function deleteCampusProgram(id) {
   const res = await fetch(`${API}/api/campus/programs/${id}`, {
     method: "DELETE",
     headers: authHeaders(),
   });
-  return { ok: res.ok, data: await res.json() };
+  return { ok: res.ok, data: await res.json().catch(() => ({})) };
 }
 
 export async function getCampusProgramDetail(id) {
   const res = await fetch(`${API}/api/campus/programs/${id}/detail`, {
     headers: authHeaders(),
   });
-  return { ok: res.ok, data: await res.json() };
+  return { ok: res.ok, data: await res.json().catch(() => ({})) };
 }
 export async function saveCampusProgramDetail(id, payload) {
   const res = await fetch(`${API}/api/campus/programs/${id}/detail`, {
@@ -107,26 +107,26 @@ export async function saveCampusProgramDetail(id, payload) {
     headers: { ...authHeaders(), "Content-Type": "application/json" },
     body: JSON.stringify(payload),
   });
-  return { ok: res.ok, data: await res.json() };
+  return { ok: res.ok, data: await res.json().catch(() => ({})) };
 }
 export async function publishCampusProgram(id) {
   const res = await fetch(`${API}/api/campus/programs/${id}/publish`, {
     method: "PUT", headers: authHeaders(),
   });
-  return { ok: res.ok, data: await res.json() };
+  return { ok: res.ok, data: await res.json().catch(() => ({})) };
 }
 export async function unpublishCampusProgram(id) {
   const res = await fetch(`${API}/api/campus/programs/${id}/unpublish`, {
     method: "PUT", headers: authHeaders(),
   });
-  return { ok: res.ok, data: await res.json() };
+  return { ok: res.ok, data: await res.json().catch(() => ({})) };
 }
 
 export async function listCampusProgramRequests(campusId) {
   const res = await fetch(`${API}/api/campus/${campusId}/program-requests`, {
     headers: authHeaders(),
   });
-  return res.json();
+  return res.json().catch(() => ({}));
 }
 export async function submitCampusProgramRequest(payload) {
   const res = await fetch(`${API}/api/campus/program-requests`, {
@@ -134,14 +134,14 @@ export async function submitCampusProgramRequest(payload) {
     headers: { ...authHeaders(), "Content-Type": "application/json" },
     body: JSON.stringify(payload),
   });
-  return { ok: res.ok, data: await res.json() };
+  return { ok: res.ok, data: await res.json().catch(() => ({})) };
 }
 
 export async function listCampusSocieties(campusId) {
   const res = await fetch(`${API}/api/campus/${campusId}/societies`, {
     headers: authHeaders(),
   });
-  return res.json();
+  return res.json().catch(() => ({}));
 }
 export async function addCampusSociety(campusId, payload) {
   const res = await fetch(`${API}/api/campus/${campusId}/societies`, {
@@ -149,7 +149,7 @@ export async function addCampusSociety(campusId, payload) {
     headers: { ...authHeaders(), "Content-Type": "application/json" },
     body: JSON.stringify(payload),
   });
-  return { ok: res.ok, data: await res.json() };
+  return { ok: res.ok, data: await res.json().catch(() => ({})) };
 }
 export async function updateCampusSociety(id, payload) {
   const res = await fetch(`${API}/api/campus/societies/${id}`, {
@@ -157,20 +157,20 @@ export async function updateCampusSociety(id, payload) {
     headers: { ...authHeaders(), "Content-Type": "application/json" },
     body: JSON.stringify(payload),
   });
-  return { ok: res.ok, data: await res.json() };
+  return { ok: res.ok, data: await res.json().catch(() => ({})) };
 }
 export async function deleteCampusSociety(id) {
   const res = await fetch(`${API}/api/campus/societies/${id}`, {
     method: "DELETE", headers: authHeaders(),
   });
-  return { ok: res.ok, data: await res.json() };
+  return { ok: res.ok, data: await res.json().catch(() => ({})) };
 }
 
 export async function getCampusFacilities(campusId) {
   const res = await fetch(`${API}/api/campus/${campusId}/facilities`, {
     headers: authHeaders(),
   });
-  return { ok: res.ok, data: await res.json() };
+  return { ok: res.ok, data: await res.json().catch(() => ({})) };
 }
 export async function saveCampusFacilities(campusId, payload) {
   const res = await fetch(`${API}/api/campus/${campusId}/facilities`, {
@@ -178,13 +178,13 @@ export async function saveCampusFacilities(campusId, payload) {
     headers: { ...authHeaders(), "Content-Type": "application/json" },
     body: JSON.stringify(payload),
   });
-  return { ok: res.ok, data: await res.json() };
+  return { ok: res.ok, data: await res.json().catch(() => ({})) };
 }
 
 export async function getCampusDetail(id) {
   const res = await fetch(`${API}/api/campuses/${id}`);
   if (!res.ok) return null;
-  return res.json();
+  return res.json().catch(() => ({}));
 }
 
 /**
@@ -194,7 +194,7 @@ export async function getCampusDetail(id) {
 export async function getCampusFilterOptions() {
   const res = await fetch(`${API}/api/campuses/filter-options`);
   if (!res.ok) return { provinces: [] };
-  return res.json();
+  return res.json().catch(() => ({}));
 }
 
 // ── Campus Hostel Management ─────────────────────────────────────────────────
@@ -203,7 +203,7 @@ export async function listCampusHostels(campusId) {
   const res = await fetch(`${API}/api/campus/${encodeURIComponent(campusId)}/hostels`, {
     headers: authHeaders(),
   });
-  return { ok: res.ok, data: await res.json() };
+  return { ok: res.ok, data: await res.json().catch(() => ({})) };
 }
 
 export async function addCampusHostel(campusId, formData) {
@@ -212,7 +212,7 @@ export async function addCampusHostel(campusId, formData) {
     headers: authHeaders(),   // no Content-Type — multipart handled by FormData
     body: formData,
   });
-  return { ok: res.ok, data: await res.json() };
+  return { ok: res.ok, data: await res.json().catch(() => ({})) };
 }
 
 export async function updateCampusHostel(hostelId, payload) {
@@ -221,7 +221,7 @@ export async function updateCampusHostel(hostelId, payload) {
     headers: { ...authHeaders(), "Content-Type": "application/json" },
     body: JSON.stringify(payload),
   });
-  return { ok: res.ok, data: await res.json() };
+  return { ok: res.ok, data: await res.json().catch(() => ({})) };
 }
 
 export async function deleteCampusHostel(hostelId) {
@@ -229,7 +229,7 @@ export async function deleteCampusHostel(hostelId) {
     method: "DELETE",
     headers: authHeaders(),
   });
-  return { ok: res.ok, data: await res.json() };
+  return { ok: res.ok, data: await res.json().catch(() => ({})) };
 }
 
 export async function setHostelAvailability(campusId, hostel_available) {
@@ -241,7 +241,7 @@ export async function setHostelAvailability(campusId, hostel_available) {
       body: JSON.stringify({ hostel_available }),
     }
   );
-  return { ok: res.ok, data: await res.json() };
+  return { ok: res.ok, data: await res.json().catch(() => ({})) };
 }
 
 export async function deleteCampusHostelPhoto(hostelId, photoId) {
@@ -249,7 +249,7 @@ export async function deleteCampusHostelPhoto(hostelId, photoId) {
     `${API}/api/campus/hostels/${encodeURIComponent(hostelId)}/photos/${encodeURIComponent(photoId)}`,
     { method: "DELETE", headers: authHeaders() }
   );
-  return { ok: res.ok, data: await res.json() };
+  return { ok: res.ok, data: await res.json().catch(() => ({})) };
 }
 
 /**
@@ -261,5 +261,5 @@ export async function compareCampuses(ids = []) {
   const qs = ids.join(",");
   const res = await fetch(`${API}/api/campuses/compare?ids=${encodeURIComponent(qs)}`);
   if (!res.ok) throw new Error(`Compare fetch failed: ${res.status}`);
-  return res.json();
+  return res.json().catch(() => ({}));
 }

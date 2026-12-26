@@ -40,7 +40,7 @@ export function CampusRegistrationProvider({ children }) {
         return;
       }
       if (!res.ok) throw new Error(`Server error ${res.status}`);
-      const { data } = await res.json();
+      const { data } = await res.json().catch(() => ({}));
       if (!data) {
         setRegistration(null);
         setStatus(STATUSES.NEW);

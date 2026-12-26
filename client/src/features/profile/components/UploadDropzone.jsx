@@ -74,8 +74,16 @@ export default function UploadDropzone({
     if (err) { setError(err); return; }
     setProgress(0);
     const doUpload = uploadFn ?? uploadStudentFile;
-    const { ok, data } = await doUpload(file, docType, setProgress);
+    let result;
+    try {
+      result = await doUpload(file, docType, setProgress);
+    } catch {
+      setProgress(null);
+      setError("Upload failed — please try again");
+      return;
+    }
     setProgress(null);
+    const { ok, data } = result;
     if (!ok) { setError(data?.message || "Upload failed — please try again"); return; }
     onUploaded?.(data.url, data.filename);
   };

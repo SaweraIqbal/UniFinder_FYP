@@ -506,10 +506,19 @@ export default function UniversityVerificationForm({
               blurField("university_id");
             }}
             onKeyDown={(event) => {
+              const firstUniversity = visibleUniversities[0];
+              const firstState =
+                firstUniversity?.state ||
+                (firstUniversity?.claimed ? "registered" : "available");
               if (event.key === "Escape") setPickerOpen(false);
-              if (event.key === "Enter" && visibleUniversities[0] && !visibleUniversities[0].claimed) {
+              if (
+                event.key === "Enter" &&
+                firstUniversity &&
+                firstState !== "registered" &&
+                firstState !== "in_process"
+              ) {
                 event.preventDefault();
-                chooseUniversity(visibleUniversities[0]);
+                chooseUniversity(firstUniversity);
               }
             }}
             className={INPUT_CLS}

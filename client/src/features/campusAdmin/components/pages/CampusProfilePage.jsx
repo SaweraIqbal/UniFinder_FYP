@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Lock, MapPin, Calendar, Plus, Trash2, Info, GraduationCap, Bell, Check } from "lucide-react";
 import { toast } from "react-toastify";
 import GoogleMapPicker from "../../../../shared/components/GoogleMapPicker";
@@ -101,7 +101,7 @@ function dateInputValue(value) {
 }
 
 export default function CampusProfilePage() {
-  const { campus, ownerUid, setIsDirty } = useCampusAdmin();
+  const { campus, ownerUid, loadingCampus, refetch, setIsDirty } = useCampusAdmin();
 
   const [form, setForm] = useState({
     name:              campus?.name              || "",
@@ -183,6 +183,52 @@ export default function CampusProfilePage() {
     } catch { return []; }
   });
 
+  useEffect(() => {
+    if (loadingCampus) return;
+
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Reset local fields when campus data loads.
+    setForm({
+      name: campus?.name || "",
+      campus_type: campus?.campus_type || "Main Campus",
+      address: campus?.address || "",
+      description: campus?.description || "",
+      why_choose: campus?.why_choose || "",
+      city: campus?.city || "",
+      province: campus?.province || "Punjab",
+      lat: campus?.lat != null ? String(campus.lat) : "",
+      lng: campus?.lng != null ? String(campus.lng) : "",
+      students: campus?.students || "",
+      phone: campus?.phone || "",
+      whatsapp: campus?.whatsapp || "",
+      email: campus?.email || "",
+      office_hours: campus?.office_hours || "",
+      shift_morning: campus?.shift_morning === 1 || campus?.shift_morning === true,
+      shift_evening: campus?.shift_evening === 1 || campus?.shift_evening === true,
+      shift_weekend: campus?.shift_weekend === 1 || campus?.shift_weekend === true,
+      gender_policy: campus?.gender_policy || "co-education",
+      class_arrangement: campus?.class_arrangement || "",
+      intake_name: campus?.intake_name || "",
+      admission_open: dateInputValue(campus?.admission_open),
+      admission_close: dateInputValue(campus?.admission_close),
+      classes_start: dateInputValue(campus?.classes_start),
+      admission_status_override: campus?.admission_status_override || "",
+    });
+
+    const parseRows = (value) => {
+      try {
+        const parsed = typeof value === "string" ? JSON.parse(value) : value;
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    };
+    setReqDocs(parseRows(campus?.required_documents));
+    setScholarships(parseRows(campus?.scholarships));
+    setQuotaPolicy(campus?.quota_policy || "");
+    setAnnouncements(parseRows(campus?.announcements));
+    setIsDirty(false);
+  }, [campus, campus?.id, loadingCampus, setIsDirty]);
+
   const addAnnouncement    = () => { setIsDirty(true); setAnnouncements((r) => [...r, EMPTY_ANNOUNCEMENT()]); };
   const removeAnnouncement = (idx) => { setIsDirty(true); setAnnouncements((r) => r.filter((_, i) => i !== idx)); };
   const updateAnnouncement = (idx, field, val) => {
@@ -224,6 +270,7 @@ export default function CampusProfilePage() {
       if (ok) {
         setSaved(true);
         setIsDirty(false);
+        refetch();
         toast.success("Changes saved");
         setTimeout(() => setSaved(false), 3000);
       } else {
@@ -460,7 +507,6 @@ export default function CampusProfilePage() {
                         ? "border-orange-500 bg-orange-500"
                         : "border-gray-300 bg-white"}
                     `}
-                    onClick={() => toggleField(key)}
                   >
                     {form[key] && (
                       <Check className="w-2.5 h-2.5 text-white" strokeWidth={2} />
@@ -831,7 +877,6 @@ export default function CampusProfilePage() {
                           w-4 h-4 rounded border-2 flex items-center justify-center shrink-0 transition-colors
                           ${doc.all ? "border-orange-500 bg-orange-500" : "border-gray-300 bg-white"}
                         `}
-                        onClick={() => updateDocRow(idx, "all", !doc.all)}
                       >
                         {doc.all && (
                           <Check className="w-2.5 h-2.5 text-white" strokeWidth={2} />
@@ -863,7 +908,6 @@ export default function CampusProfilePage() {
                                   : "border-orange-500 bg-orange-500"
                                 : "border-gray-300 bg-white"}
                             `}
-                            onClick={() => !doc.all && updateDocRow(idx, "level_toggle", value)}
                           >
                             {checked && (
                               <Check className="w-2.5 h-2.5 text-white" strokeWidth={2} />

@@ -76,13 +76,13 @@ import {
 const router = express.Router();
 const campusAuth = [verifyToken, authorizeRoles("campus")];
 
-router.post("/campus/request",                   submitCampusRequest);
-router.get ("/campus/request/:uid",              getMyCampusRequest);
-router.get ("/campus/requests/owner/:ownerUid",  listCampusRequestsForOwner);
+router.post("/campus/request",                   verifyToken, authorizeRoles("campus"), submitCampusRequest);
+router.get ("/campus/request/:uid",              verifyToken, authorizeRoles("campus", "admin"), getMyCampusRequest);
+router.get ("/campus/requests/owner/:ownerUid",  verifyToken, authorizeRoles("university", "admin"), listCampusRequestsForOwner);
 router.put ("/campus/requests/:id/approve",      verifyToken, authorizeRoles("university"), approveCampusRequest);
 router.put ("/campus/requests/:id/reject",       verifyToken, authorizeRoles("university"), rejectCampusRequest);
 
-router.get ("/campus/:uid/profile",              getMyCampus);
+router.get ("/campus/:uid/profile",              verifyToken, authorizeRoles("campus", "admin"), getMyCampus);
 router.post("/campus/profile",                   ...campusAuth, saveCampus);
 
 router.get("/campus/:campusId/overview-stats",   ...campusAuth, getOverviewStats);

@@ -55,6 +55,7 @@ export default function PersonalInfoSection({ profile, onProfileSaved, onEditCha
   const [form,         setForm]         = useState({});
   const [errors,       setErrors]       = useState({});
   const [pickerOpen,   setPickerOpen]   = useState(false);
+  const [today] = useState(() => new Date());
 
   /** Build a form object from any profile-shaped data source */
   const buildForm = (src) => ({
@@ -112,9 +113,9 @@ export default function PersonalInfoSection({ profile, onProfileSaved, onEditCha
     setErrors((p) => { const n = { ...p }; delete n[k]; return n; });
   };
 
-  // Derive age from DOB for display â€” never sent to server
+  // Derive age from DOB for display — never sent to server
   const derivedAge = form.dob
-    ? Math.floor((Date.now() - new Date(form.dob)) / (365.25 * 24 * 3600 * 1000))
+    ? Math.floor((today.getTime() - new Date(form.dob)) / (365.25 * 24 * 3600 * 1000))
     : null;
 
   const validate = () => {
@@ -149,17 +150,21 @@ export default function PersonalInfoSection({ profile, onProfileSaved, onEditCha
     if (Object.keys(errs).length) { setErrors(errs); return; }
 
     setIsSaving(true);
-    const { ok, data } = await saveProfile(form);
-    setIsSaving(false);
-
-    if (!ok) {
-      toast.error(data?.message || "Save failed");
-      return;
+    try {
+      const { ok, data } = await saveProfile(form);
+      if (!ok) {
+        toast.error(data?.message || "Save failed");
+        return;
+      }
+      setIsEditing(false);
+      setSavedOk(true);
+      setTimeout(() => setSavedOk(false), 4000);
+      onProfileSaved?.();
+    } catch {
+      toast.error("Save failed");
+    } finally {
+      setIsSaving(false);
     }
-    setIsEditing(false);
-    setSavedOk(true);
-    setTimeout(() => setSavedOk(false), 4000);
-    onProfileSaved?.();
   };
 
   /**

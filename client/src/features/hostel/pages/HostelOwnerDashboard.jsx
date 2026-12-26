@@ -50,10 +50,9 @@ export default function HostelOwnerDashboard() {
         `"${location.state.newHostelName}" was submitted — approval is pending.`,
         { autoClose: 6000 }
       );
-      // Clear the state so it doesn't re-fire on re-renders
-      window.history.replaceState({}, "");
+      navigate(location.pathname, { replace: true, state: {} });
     }
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [location.pathname, location.state, navigate]);
 
   useEffect(() => {
     const loadHostels = async () => {
@@ -89,7 +88,8 @@ export default function HostelOwnerDashboard() {
         // Also guard legacy rows where type may be stored as "campus" (old data).
         // hostel role owns "private" hostels.
         const isCampusType = (h) =>
-          h.hostel_type === "university" || h.hostel_type === "campus";
+          // h.hostel_type === "university" || h.hostel_type === "campus";
+        h.hostel_type === "campus";
         const roleHostels = fetchedHostels.filter((hostel) =>
           campusHostel ? isCampusType(hostel) : hostel.hostel_type === "private"
         );
@@ -130,7 +130,7 @@ export default function HostelOwnerDashboard() {
     fetch(`${API}/api/campuses`).then((res) => res.json()).then((data) => {
       setCampuses(Array.isArray(data) ? data : data.campuses || []);
     }).catch(() => {});
-  }, [campusHostel]);
+  }, [campusHostel, navigate, registrationRole]);
 
   const selectedHostel = hostels.find(
     (hostel) => hostel.id === selectedHostelId
@@ -146,13 +146,18 @@ export default function HostelOwnerDashboard() {
 
     const loadDetails = async () => {
       try {
+        const fetchJson = async (url) => {
+          const response = await fetch(url, { headers });
+          if (!response.ok) return {};
+          return response.json().catch(() => ({}));
+        };
         const [profileRes, roomsRes, listingRes, photosRes, completionRes, nearbyRes] =
           await Promise.all([
-            fetch(`${base}/profile`, { headers }).then((res) => res.json()),
-            fetch(`${base}/rooms`, { headers }).then((res) => res.json()),
-            fetch(`${base}/listing`, { headers }).then((res) => res.json()),
-            fetch(`${base}/photos`, { headers }).then((res) => res.json()),
-            fetch(`${base}/completion`, { headers }).then((res) => res.json()),
+            fetchJson(`${base}/profile`),
+            fetchJson(`${base}/rooms`),
+            fetchJson(`${base}/listing`),
+            fetchJson(`${base}/photos`),
+            fetchJson(`${base}/completion`),
             campusHostel
               ? Promise.resolve(null)
               : fetch(`${base}/nearby-campuses`, { headers }).then((res) =>
@@ -181,7 +186,7 @@ export default function HostelOwnerDashboard() {
 
     loadDetails();
     return () => { cancelled = true; };
-  }, [active, selectedHostel, user]);
+  }, [active, selectedHostel, user, campusHostel]);
 
   const effectiveCompletion = completion || selectedHostel?.completion || null;
   const overview = {
@@ -210,7 +215,7 @@ export default function HostelOwnerDashboard() {
     const name = (user.name || user.full_name || "").split(" ")[0];
     authLogout();
     sessionStorage.clear();
-    setFlash(name ? `👋 Thanks ${name}, see you soon!` : "👋 Thanks for visiting — see you soon!");
+    setFlash(name ? `Thanks ${name}, see you soon!` : "Thanks for visiting — see you soon!");
     navigate("/login", { replace: true });
   };
 
@@ -244,7 +249,7 @@ export default function HostelOwnerDashboard() {
           <button
             type="button"
             onClick={() => navigate(`/hostel/register/${registrationRole}`, { replace: true })}
-            className="rounded-xl bg-[#ff6a00] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#e65f00]"
+            className="rounded-xl bg-orange-500 px-4 py-2.5 text-sm font-semibold text-white hover:bg-orange-600 active:scale-95 transition-all"
           >
             Register hostel
           </button>
@@ -265,7 +270,7 @@ export default function HostelOwnerDashboard() {
                 <button
                   type="button"
                   onClick={() => navigate(`/hostel/register/${registrationRole}`)}
-                  className="rounded-xl bg-[#ff6a00] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#e65f00]"
+                  className="rounded-xl bg-orange-500 px-3 py-1.5 text-xs font-semibold text-white hover:bg-orange-600 active:scale-95 transition-all"
                 >
                   + Add Hostel
                 </button>

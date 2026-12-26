@@ -75,16 +75,20 @@ export default function AddProgramModal({ campusId, universityId, alreadyAddedId
     setSaving(true);
     let added = 0;
     let failed = 0;
-    for (const programId of selected) {
-      const { ok, data } = await addCampusProgram({ campus_id: campusId, program_id: programId });
-      if (ok) added++;
-      else {
-
-        if (data?.message?.includes("already")) added++;
-        else failed++;
+    try {
+      for (const programId of selected) {
+        try {
+          const { ok, data } = await addCampusProgram({ campus_id: campusId, program_id: programId });
+          if (ok) added++;
+          else if (data?.message?.includes("already")) added++;
+          else failed++;
+        } catch {
+          failed++;
+        }
       }
+    } finally {
+      setSaving(false);
     }
-    setSaving(false);
     if (added > 0) {
       toast.success(`${added} program${added > 1 ? "s" : ""} added. Fill in details to publish.`);
       onAdded();

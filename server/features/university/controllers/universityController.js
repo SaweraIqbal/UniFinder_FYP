@@ -28,6 +28,9 @@ const fileToUrl = (filepath) => {
 
 export const getMyUniversity = (req, res) => {
   const { uid } = req.params;
+  if (String(uid) !== String(req.user?.id) && req.user?.role !== "admin") {
+    return res.status(403).json({ message: "Forbidden" });
+  }
   db.query(
     `SELECT
        u.id, u.owner_uid, u.name, u.normalized_name, u.hec_rank, u.university_type,
@@ -52,7 +55,10 @@ export const getMyUniversity = (req, res) => {
      LIMIT 1`,
     [uid],
     (err, rows) => {
-      if (err) return res.status(500).json({ message: "DB error", error: err.message });
+      if (err) {
+        console.error("getMyUniversity DB error:", err.message);
+        return res.status(500).json({ message: "DB error" });
+      }
       if (!rows.length) return res.status(200).json(null);
       const row = rows[0];
       return res.status(200).json({
@@ -120,7 +126,7 @@ export const listUniversities = (req, res) => {
     (err, rows) => {
       if (err) {
         console.error("listUniversities error:", err);
-        return res.status(500).json({ message: "DB error", error: err.message });
+        return res.status(500).json({ message: "DB error" });
       }
       const formatted = (rows || []).map((r) => ({
         ...r,
@@ -164,7 +170,10 @@ export const getUniversityById = (req, res) => {
      LIMIT 1`,
     [id],
     (err, rows) => {
-      if (err) return res.status(500).json({ message: "DB error", error: err.message });
+      if (err) {
+        console.error("getUniversityById DB error:", err.message);
+        return res.status(500).json({ message: "DB error" });
+      }
       if (!rows.length) return res.status(404).json({ message: "University not found" });
       const row = rows[0];
       return res.status(200).json({
@@ -195,7 +204,10 @@ export const saveUniversity = (req, res) => {
     "SELECT id FROM universities WHERE owner_uid = ? LIMIT 1",
     [owner_uid],
     (err, rows) => {
-      if (err) return res.status(500).json({ message: "DB error", error: err.message });
+      if (err) {
+        console.error("saveUniversity owner lookup failed:", err.message);
+        return res.status(500).json({ message: "DB error" });
+      }
 
       const cols = [];
       const vals = [];
@@ -215,7 +227,10 @@ export const saveUniversity = (req, res) => {
           `UPDATE universities SET ${setClause} WHERE id=?`,
           [...vals, id],
           (err2) => {
-            if (err2) return res.status(500).json({ message: "DB error", error: err2.message });
+            if (err2) {
+              console.error("saveUniversity update failed:", err2.message);
+              return res.status(500).json({ message: "DB error" });
+            }
             return res.status(200).json({ message: "University details updated", id });
           }
         );
@@ -237,7 +252,10 @@ export const saveUniversity = (req, res) => {
             `INSERT INTO universities (${allCols.join(",")}) VALUES (${placeholders})`,
             allVals,
             (err4) => {
-              if (err4) return res.status(500).json({ message: "DB error", error: err4.message });
+              if (err4) {
+                console.error("saveUniversity insert failed:", err4.message);
+                return res.status(500).json({ message: "DB error" });
+              }
               return res.status(201).json({ message: "University details saved", id });
             }
           );
@@ -247,7 +265,10 @@ export const saveUniversity = (req, res) => {
   );
 };
 
-export const updateAccount = (req, res) => {
+const PASSWORD_REGEX = /^(?=.*[A-Z])(?=.*[a-z])(?=.*\d)(?=.*[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?`~]).{8,}$/;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export const updateAccount = async (req, res) => {
   const { user_uid, name, username, email, password } = req.body;
   if (!user_uid) return res.status(400).json({ message: "user_uid is required" });
   // Users may only update their own account (stops changing another user's email/password).
@@ -257,10 +278,36 @@ export const updateAccount = (req, res) => {
 
   const cols = [];
   const vals = [];
-  if (name !== undefined) { cols.push("name=?"); vals.push(name); }
-  if (username !== undefined) { cols.push("username=?"); vals.push(username); }
-  if (email !== undefined) { cols.push("email=?"); vals.push(email); }
-  if (password) { cols.push("password=?"); vals.push(bcrypt.hashSync(password, 10)); }
+  if (name !== undefined) {
+    if (typeof name !== "string" || !name.trim() || name.trim().length > 150) {
+      return res.status(400).json({ message: "Invalid name" });
+    }
+    cols.push("name=?");
+    vals.push(name.trim());
+  }
+  if (username !== undefined) {
+    if (typeof username !== "string" || !username.trim() || username.trim().length > 100) {
+      return res.status(400).json({ message: "Invalid username" });
+    }
+    cols.push("username=?");
+    vals.push(username.trim());
+  }
+  if (email !== undefined) {
+    if (typeof email !== "string" || email.trim().length > 254 || !EMAIL_RE.test(email.trim())) {
+      return res.status(400).json({ message: "Invalid email format" });
+    }
+    cols.push("email=?");
+    vals.push(email.trim().toLowerCase());
+  }
+  if (password) {
+    if (typeof password !== "string" || !PASSWORD_REGEX.test(password)) {
+      return res.status(400).json({
+        message: "Password must be at least 8 characters and include an uppercase letter, a lowercase letter, a number, and a special character",
+      });
+    }
+    cols.push("password=?");
+    vals.push(await bcrypt.hash(password, 10));
+  }
 
   if (!cols.length) return res.status(400).json({ message: "Nothing to update" });
 
@@ -271,7 +318,8 @@ export const updateAccount = (req, res) => {
       if (err) {
         if (err.code === "ER_DUP_ENTRY")
           return res.status(409).json({ message: "That email is already in use" });
-        return res.status(500).json({ message: "DB error", error: err.message });
+        console.error("updateAccount DB error:", err.message);
+        return res.status(500).json({ message: "DB error" });
       }
       return res.status(200).json({ message: "Profile updated successfully" });
     }
@@ -280,11 +328,17 @@ export const updateAccount = (req, res) => {
 
 export const getAccount = (req, res) => {
   const { uid } = req.params;
+  if (String(uid) !== String(req.user?.id) && req.user?.role !== "admin") {
+    return res.status(403).json({ message: "Forbidden" });
+  }
   db.query(
     "SELECT id, name, username, email, role, avatar_url, assigned_id FROM Student_signup WHERE id=?",
     [uid],
     (err, rows) => {
-      if (err) return res.status(500).json({ message: "DB error", error: err.message });
+      if (err) {
+        console.error("getAccount DB error:", err.message);
+        return res.status(500).json({ message: "DB error" });
+      }
       return res.status(200).json(rows[0] || null);
     }
   );
@@ -301,7 +355,10 @@ export const uploadAvatar = (req, res) => {
     "UPDATE Student_signup SET avatar_url=? WHERE id=?",
     [avatarUrl, uid],
     (err) => {
-      if (err) return res.status(500).json({ message: "DB error", error: err.message });
+      if (err) {
+        console.error("uploadAvatar DB error:", err.message);
+        return res.status(500).json({ message: "DB error" });
+      }
       return res.status(200).json({ message: "Profile picture updated", avatar_url: avatarUrl });
     }
   );

@@ -38,10 +38,9 @@ export default function SectionCard({
   // Instead render into the DOM but hide with CSS so React keeps the tree alive.
 
   // Notify parent whenever this card's edit mode changes
-  // eslint-disable-next-line react-hooks/rules-of-hooks
   useEffect(() => {
     onEditChange?.(isEditing);
-  }, [isEditing]); // onEditChange intentionally omitted — parent ref is stable
+  }, [isEditing, onEditChange]);
 
   const handleEdit = () => { onEdit?.(); };
   const handleCancel = () => { onCancel?.(); };

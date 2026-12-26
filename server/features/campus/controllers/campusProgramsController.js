@@ -4,6 +4,14 @@ import db from "../../../shared/db.js";
 const q = (sql, vals = []) =>
   new Promise((res, rej) => db.query(sql, vals, (e, r) => (e ? rej(e) : res(r))));
 
+const isCampusOwner = async (campusId, userId) => {
+  const rows = await q(
+    "SELECT id FROM campuses WHERE id = ? AND campus_admin_uid = ? LIMIT 1",
+    [campusId, userId]
+  );
+  return rows.length > 0;
+};
+
 export const listCampusPrograms = async (req, res) => {
   try {
     const rows = await q(
@@ -19,7 +27,8 @@ export const listCampusPrograms = async (req, res) => {
     );
     return res.json(rows);
   } catch (e) {
-    return res.status(500).json({ message: "DB error", error: e.message });
+    console.error("listCampusPrograms DB error:", e.message);
+    return res.status(500).json({ message: "DB error" });
   }
 };
 
@@ -34,7 +43,8 @@ export const listUniversityApprovedPrograms = async (req, res) => {
     );
     return res.json(rows);
   } catch (e) {
-    return res.status(500).json({ message: "DB error", error: e.message });
+    console.error("listUniversityApprovedPrograms DB error:", e.message);
+    return res.status(500).json({ message: "DB error" });
   }
 };
 
@@ -44,6 +54,9 @@ export const addCampusProgram = async (req, res) => {
     return res.status(400).json({ message: "campus_id and program_id are required" });
 
   try {
+    if (!(await isCampusOwner(campus_id, req.user.id))) {
+      return res.status(403).json({ message: "You can only manage programs for your own campus." });
+    }
     const existing = await q(
       "SELECT id FROM campus_programs WHERE campus_id=? AND program_id=?",
       [campus_id, program_id]
@@ -60,13 +73,22 @@ export const addCampusProgram = async (req, res) => {
     );
     return res.status(201).json({ message: "Program added to campus", id });
   } catch (e) {
-    return res.status(500).json({ message: "DB error", error: e.message });
+    console.error("addCampusProgram DB error:", e.message);
+    return res.status(500).json({ message: "DB error" });
   }
 };
 
-export const deleteCampusProgram = (req, res) => {
-  db.query("DELETE FROM campus_programs WHERE id = ?", [req.params.id], (err) => {
-    if (err) return res.status(500).json({ message: "DB error", error: err.message });
+export const deleteCampusProgram = async (req, res) => {
+  try {
+    const rows = await q("SELECT campus_id FROM campus_programs WHERE id = ? LIMIT 1", [req.params.id]);
+    if (!rows.length) return res.status(404).json({ message: "Program offering not found." });
+    if (!(await isCampusOwner(rows[0].campus_id, req.user.id))) {
+      return res.status(403).json({ message: "You can only manage programs for your own campus." });
+    }
+    await q("DELETE FROM campus_programs WHERE id = ?", [req.params.id]);
     return res.status(200).json({ message: "Removed" });
-  });
+  } catch (err) {
+    console.error("deleteCampusProgram DB error:", err.message);
+    return res.status(500).json({ message: "DB error" });
+  }
 };

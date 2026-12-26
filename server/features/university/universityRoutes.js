@@ -1,9 +1,10 @@
 import express from "express";
 import multer from "multer";
 import { verifyToken, authorizeRoles } from "../../shared/middleware/authMiddleware.js";
-import { upload } from "../../shared/middleware/upload.js";
+import { upload, privateVerificationUpload } from "../../shared/middleware/upload.js";
 import {
   submitDocuments,
+  downloadVerificationDocument,
   getMyVerification,
   listRequests,
   approveRequest,
@@ -212,13 +213,19 @@ router.get("/health", health);
 
 router.post(
   "/university/documents",
-  upload.fields([
+  verifyToken, authorizeRoles("university"),
+  privateVerificationUpload.fields([
     { name: "hecCertificate",        maxCount: 1 },
     { name: "charterCertificate",    maxCount: 1 },
     { name: "accreditationDocument", maxCount: 1 },
     { name: "universityLogo",        maxCount: 1 },
   ]),
   submitDocuments,
+);
+router.get(
+  "/university/documents/:filename",
+  verifyToken, authorizeRoles("university", "admin"),
+  downloadVerificationDocument,
 );
 
 router.post(
@@ -239,7 +246,7 @@ router.post(
 router.get("/university/verification/confirm/:token", confirmUniversityAdminEmail);
 router.get("/university/invitation/:token",  showUniversityPasswordSetup);
 router.post("/university/invitation/:token", express.urlencoded({ extended: false }), setUniversityPassword);
-router.get("/university/verification/:uid",  getMyVerification);
+router.get("/university/verification/:uid", verifyToken, getMyVerification);
 
 router.get("/universities",    listUniversities);
 router.get("/universities/:id", getUniversityById);
@@ -269,7 +276,7 @@ router.delete(
   deleteProgram,
 );
 
-router.get("/university/account/:uid", getAccount);
+router.get("/university/account/:uid", verifyToken, getAccount);
 router.put(
   "/university/account",
   verifyToken, authorizeRoles("university"),
@@ -277,11 +284,15 @@ router.put(
 );
 router.post(
   "/account/:uid/avatar",
-  verifyToken,
+  verifyToken, authorizeRoles("student", "university", "campus", "hostel", "campus_hostel", "admin"),
   upload.single("avatar"),
   uploadAvatar,
 );
-router.get("/university/:uid/profile", getMyUniversity);
+router.get(
+  "/university/:uid/profile",
+  verifyToken, authorizeRoles("university", "admin"),
+  getMyUniversity,
+);
 router.post(
   "/university/profile",
   verifyToken, authorizeRoles("university"),

@@ -27,7 +27,9 @@ export default function LandingPage() {
     const handleScroll = () => {
       const totalHeight =
         document.documentElement.scrollHeight - window.innerHeight;
-      const progress = (window.scrollY / totalHeight) * 100;
+      const progress = totalHeight > 0
+        ? Math.min(100, Math.max(0, (window.scrollY / totalHeight) * 100))
+        : 0;
       setScrollProgress(progress);
       setShowScrollTop(window.scrollY > 400);
     };
@@ -46,9 +48,10 @@ export default function LandingPage() {
       if (hash) {
         var el = document.querySelector(hash);
         if (el) {
-          setTimeout(function () {
+          const timeoutId = setTimeout(function () {
             el.scrollIntoView({ behavior: "smooth", block: "start" });
           }, 100);
+          return () => clearTimeout(timeoutId);
         }
       }
     },
@@ -74,13 +77,23 @@ export default function LandingPage() {
           <source src={heroVideo} type="video/mp4" />
         </video>
 
-        <div className="absolute inset-0 bg-black bg-opacity-45" />
+        {/* stronger overlay so text is always legible */}
+        <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-black/50 to-black/70" />
 
         <div className="relative z-10 w-full max-w-7xl mx-auto px-4 sm:px-6 py-10 sm:py-16 flex flex-col justify-center items-center">
           <div className="text-center text-white mb-8 sm:mb-12">
-            <h2 className="text-2xl sm:text-4xl md:text-5xl font-bold mb-3 sm:mb-4">
-              Find Your Future at the Perfect University
-            </h2>
+            {/* eyebrow */}
+            <span className="inline-flex items-center gap-2 text-xs font-semibold tracking-widest uppercase bg-white/15 backdrop-blur-sm border border-white/20 text-white/90 px-4 py-1.5 rounded-full mb-5">
+              <span className="w-1.5 h-1.5 rounded-full bg-orange-400 inline-block" />
+              Your next chapter starts here
+            </span>
+            <h1 className="text-white/80 text-3xl sm:text-4xl md:text-5xl font-bold mb-4 leading-tight drop-shadow-lg">
+              Find the university that feels like{" "}
+              <span className="text-orange-400">your future.</span>
+            </h1>
+            <p className="text-white/80 text-sm sm:text-base max-w-xl mx-auto leading-relaxed drop-shadow">
+              Explore programs and campuses, compare your options, and find the right fit.
+            </p>
           </div>
 
           <SearchBar

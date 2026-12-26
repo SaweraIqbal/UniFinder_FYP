@@ -32,13 +32,17 @@ export async function searchCampusesForProgram({ program, level = "" }) {
 
 export async function listUniversities() {
   const res = await fetch(`${API}/api/universities`);
-  return res.json();
+  const data = await res.json().catch(() => []);
+  if (!res.ok) {
+    throw new Error(data?.message || "Could not load universities.");
+  }
+  return data;
 }
 
 export async function getUniversityById(id) {
   const res = await fetch(`${API}/api/universities/${id}`);
   if (!res.ok) return null;
-  return res.json();
+  return res.json().catch(() => null);
 }
 
 export async function getMe() {

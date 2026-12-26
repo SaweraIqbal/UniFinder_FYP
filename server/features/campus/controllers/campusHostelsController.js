@@ -6,6 +6,14 @@ import { UPLOADS_DIR } from "../../../shared/paths.js";
 const q = (sql, vals = []) =>
   new Promise((res, rej) => db.query(sql, vals, (e, r) => (e ? rej(e) : res(r))));
 
+const isCampusOwner = async (campusId, userId) => {
+  const rows = await q(
+    "SELECT id FROM campuses WHERE id = ? AND campus_admin_uid = ? LIMIT 1",
+    [campusId, userId]
+  );
+  return rows.length > 0;
+};
+
 const safe = (v) => {
   if (!v) return null;
   if (typeof v === "object") return v;
@@ -67,7 +75,13 @@ const attachPhotos = async (hostels) => {
 const removePhotoFile = async (imageUrl) => {
   if (!imageUrl?.startsWith("/uploads/hostels/campus/")) return;
   const file = path.join(photoRoot, path.basename(imageUrl));
-  try { await fs.promises.unlink(file); } catch {}
+  try {
+    await fs.promises.unlink(file);
+  } catch (error) {
+    if (error.code !== "ENOENT") {
+      console.error("Campus hostel photo cleanup failed:", error.message);
+    }
+  }
 };
 
 const storePhotos = async (hostelId, files, coverFileId) => {
@@ -105,15 +119,22 @@ const parseFormArray = (value) => {
 export const addHostel = async (req, res) => {
   const { campusId } = req.params;
   const {
-    name, hostel_type = "Campus Hostel", gender = "Boys",
+    name, hostel_type = "campus", gender = "boys",
     rooms, rent_min, walk_dist, distance_km, latitude, longitude, contact, address, amenities,
   } = req.body;
 
   const uploaded = [...(req.files?.cover || []), ...(req.files?.photos || [])];
+  const cleanupUploads = () => Promise.all(
+    uploaded.map((file) => removePhotoFile(`/uploads/hostels/campus/${file.filename}`))
+  );
+  let createdHostelId = null;
+  const badRequest = async (message) => {
+    await cleanupUploads();
+    return res.status(400).json({ message });
+  };
 
-  if (!name?.trim()) {
-    await Promise.all(uploaded.map((f) => removePhotoFile(`/uploads/hostels/campus/${f.filename}`)));
-    return res.status(400).json({ message: "Hostel name is required." });
+  if (typeof name !== "string" || !name.trim()) {
+    return badRequest("Hostel name is required.");
   }
 
   const hostelDistance = toNumberOrNull(distance_km);
@@ -121,16 +142,20 @@ export const addHostel = async (req, res) => {
   const hostelLng = toNumberOrNull(longitude);
 
   if (hostelDistance !== null && (hostelDistance < 0 || hostelDistance > 5)) {
-    return res.status(400).json({ message: "Distance from campus must be between 0 and 5 km." });
+    return badRequest("Distance from campus must be between 0 and 5 km.");
   }
   if ((hostelLat !== null && (hostelLat < -90 || hostelLat > 90)) || (hostelLng !== null && (hostelLng < -180 || hostelLng > 180))) {
-    return res.status(400).json({ message: "Latitude and longitude must be valid GPS coordinates." });
+    return badRequest("Latitude and longitude must be valid GPS coordinates.");
   }
   if ((hostelLat !== null) !== (hostelLng !== null)) {
-    return res.status(400).json({ message: "Latitude and longitude must be provided together." });
+    return badRequest("Latitude and longitude must be provided together.");
   }
 
   try {
+    if (!(await isCampusOwner(campusId, req.user.id))) {
+      await cleanupUploads();
+      return res.status(403).json({ message: "You can only manage hostels for your own campus." });
+    }
     const campusRows = await q("SELECT lat, lng FROM campuses WHERE id = ? LIMIT 1", [campusId]);
 
     const campusLat = toNumberOrNull(campusRows[0]?.lat);
@@ -138,7 +163,7 @@ export const addHostel = async (req, res) => {
 
     if (hostelLat !== null && campusLat !== null && campusLng !== null) {
       if (haversineKm(campusLat, campusLng, hostelLat, hostelLng) > 5) {
-        return res.status(400).json({ message: "Hostel must be within 5 km of the campus." });
+        return badRequest("Hostel must be within 5 km of the campus.");
       }
     }
 
@@ -149,7 +174,7 @@ export const addHostel = async (req, res) => {
     );
 
     if (finalDistance !== null && (finalDistance < 0 || finalDistance > 5)) {
-      return res.status(400).json({ message: "Hostel distance must be between 0 and 5 km." });
+      return badRequest("Hostel distance must be between 0 and 5 km.");
     }
 
     const { v4: uuidv4 } = await import("uuid");
@@ -178,6 +203,7 @@ export const addHostel = async (req, res) => {
       ]
     );
 
+    createdHostelId = id;
     const photoCount = await storePhotos(id, uploaded, req.files?.cover?.[0]?.id);
 
     return res.status(201).json({
@@ -186,7 +212,16 @@ export const addHostel = async (req, res) => {
       photos: photoCount,
     });
   } catch (e) {
-    return res.status(500).json({ message: "DB error", error: e.message });
+    if (createdHostelId) {
+      try {
+        await q("DELETE FROM campus_hostels WHERE id = ?", [createdHostelId]);
+      } catch (cleanupError) {
+        console.error("Campus hostel rollback failed:", cleanupError.message);
+      }
+    }
+    await cleanupUploads();
+    console.error("addHostel DB error:", e.message);
+    return res.status(500).json({ message: "DB error" });
   }
 };
 
@@ -224,6 +259,9 @@ export const updateHostel = async (req, res) => {
     if (!existing.length) return res.status(404).json({ message: "Hostel not found." });
 
     const campusId = existing[0].campus_id;
+    if (!(await isCampusOwner(campusId, req.user.id))) {
+      return res.status(403).json({ message: "You can only manage hostels for your own campus." });
+    }
     const campusRows = await q("SELECT lat, lng FROM campuses WHERE id = ? LIMIT 1", [campusId]);
     const campusLat = toNumberOrNull(campusRows[0]?.lat);
     const campusLng = toNumberOrNull(campusRows[0]?.lng);
@@ -271,25 +309,34 @@ export const updateHostel = async (req, res) => {
 
     return res.json({ message: "Hostel updated.", distance_km: finalDistance ?? null });
   } catch (e) {
-    return res.status(500).json({ message: "DB error", error: e.message });
+    console.error("updateHostel DB error:", e.message);
+    return res.status(500).json({ message: "DB error" });
   }
 };
 
 export const deleteHostel = async (req, res) => {
   const { hostelId } = req.params;
   try {
-    const rows = await q("SELECT id FROM campus_hostels WHERE id = ? LIMIT 1", [hostelId]);
+    const rows = await q("SELECT id, campus_id FROM campus_hostels WHERE id = ? LIMIT 1", [hostelId]);
     if (!rows.length) return res.status(404).json({ message: "Hostel not found." });
-    // Photos are cascade-deleted via FK constraint on campus_hostel_photos
+    if (!(await isCampusOwner(rows[0].campus_id, req.user.id))) {
+      return res.status(403).json({ message: "You can only manage hostels for your own campus." });
+    }
+    const photos = await q("SELECT image_url FROM campus_hostel_photos WHERE hostel_id = ?", [hostelId]);
     await q("DELETE FROM campus_hostels WHERE id = ?", [hostelId]);
+    await Promise.all(photos.map((photo) => removePhotoFile(photo.image_url)));
     return res.json({ message: "Hostel deleted." });
   } catch (e) {
-    return res.status(500).json({ message: "DB error", error: e.message });
+    console.error("deleteHostel DB error:", e.message);
+    return res.status(500).json({ message: "DB error" });
   }
 };
 
 export const listHostels = async (req, res) => {
   try {
+    if (!(await isCampusOwner(req.params.campusId, req.user.id))) {
+      return res.status(403).json({ message: "You can only manage hostels for your own campus." });
+    }
     const [hostels, campus] = await Promise.all([
       q(`SELECT ${HOSTEL_COLUMNS} FROM campus_hostels WHERE campus_id=? ORDER BY created_at ASC`,
         [req.params.campusId]),
@@ -301,30 +348,46 @@ export const listHostels = async (req, res) => {
       hostels: await attachPhotos(hostels),
     });
   } catch (e) {
-    return res.status(500).json({ message: "DB error", error: e.message });
+    console.error("listHostels DB error:", e.message);
+    return res.status(500).json({ message: "DB error" });
   }
 };
 
 export const setHostelAvailability = async (req, res) => {
   const available = req.body.hostel_available ? 1 : 0;
   try {
+    if (!(await isCampusOwner(req.params.campusId, req.user.id))) {
+      return res.status(403).json({ message: "You can only manage hostels for your own campus." });
+    }
     await q(
       "UPDATE campuses SET hostel_available=?, updated_at=NOW() WHERE id=?",
       [available, req.params.campusId]
     );
     return res.json({ message: "Updated", hostel_available: !!available });
   } catch (e) {
-    return res.status(500).json({ message: "DB error", error: e.message });
+    console.error("setHostelAvailability DB error:", e.message);
+    return res.status(500).json({ message: "DB error" });
   }
 };
 
 export const addHostelPhotos = async (req, res) => {
   const { hostelId } = req.params;
   const files = Array.isArray(req.files) ? req.files : (req.files?.photos || []);
+  const cleanupUploads = () => Promise.all(
+    files.map((file) => removePhotoFile(`/uploads/hostels/campus/${file.filename}`))
+  );
+  let addedPhotoIds = [];
 
   try {
-    const hostel = await q("SELECT id FROM campus_hostels WHERE id=?", [hostelId]);
-    if (!hostel.length) return res.status(404).json({ message: "Hostel not found." });
+    const hostel = await q("SELECT id, campus_id FROM campus_hostels WHERE id=?", [hostelId]);
+    if (!hostel.length) {
+      await cleanupUploads();
+      return res.status(404).json({ message: "Hostel not found." });
+    }
+    if (!(await isCampusOwner(hostel[0].campus_id, req.user.id))) {
+      await cleanupUploads();
+      return res.status(403).json({ message: "You can only manage hostels for your own campus." });
+    }
 
     if (!files.length) return res.status(400).json({ message: "No image received." });
 
@@ -351,38 +414,64 @@ export const addHostelPhotos = async (req, res) => {
         ]
       );
       added++;
+      addedPhotoIds.push(file.id);
     }
 
     return res.status(201).json({ message: `${added} image(s) added.`, added });
   } catch (e) {
-    return res.status(500).json({ message: "DB error", error: e.message });
+    if (addedPhotoIds.length) {
+      try {
+        await q(
+          `DELETE FROM campus_hostel_photos WHERE id IN (${addedPhotoIds.map(() => "?").join(",")})`,
+          addedPhotoIds
+        );
+      } catch (cleanupError) {
+        console.error("Campus hostel photo record cleanup failed:", cleanupError.message);
+      }
+    }
+    await cleanupUploads();
+    console.error("addHostelPhotos DB error:", e.message);
+    return res.status(500).json({ message: "DB error" });
   }
 };
 
 export const setHostelCover = async (req, res) => {
   try {
     const rows = await q(
-      "SELECT id FROM campus_hostel_photos WHERE id=? AND hostel_id=?",
+      `SELECT p.id, h.campus_id
+       FROM campus_hostel_photos p
+       JOIN campus_hostels h ON h.id = p.hostel_id
+       WHERE p.id=? AND p.hostel_id=?`,
       [req.params.photoId, req.params.hostelId]
     );
     if (!rows.length) return res.status(404).json({ message: "Photo not found." });
+    if (!(await isCampusOwner(rows[0].campus_id, req.user.id))) {
+      return res.status(403).json({ message: "You can only manage hostels for your own campus." });
+    }
 
     await q("UPDATE campus_hostel_photos SET is_cover=0 WHERE hostel_id=?", [req.params.hostelId]);
     await q("UPDATE campus_hostel_photos SET is_cover=1 WHERE id=?", [req.params.photoId]);
 
     return res.json({ message: "Cover image updated." });
   } catch (e) {
-    return res.status(500).json({ message: "DB error", error: e.message });
+    console.error("setHostelCover DB error:", e.message);
+    return res.status(500).json({ message: "DB error" });
   }
 };
 
 export const deleteHostelPhoto = async (req, res) => {
   try {
     const rows = await q(
-      "SELECT image_url FROM campus_hostel_photos WHERE id=? AND hostel_id=?",
+      `SELECT p.image_url, h.campus_id
+       FROM campus_hostel_photos p
+       JOIN campus_hostels h ON h.id = p.hostel_id
+       WHERE p.id=? AND p.hostel_id=?`,
       [req.params.photoId, req.params.hostelId]
     );
     if (!rows.length) return res.status(404).json({ message: "Photo not found." });
+    if (!(await isCampusOwner(rows[0].campus_id, req.user.id))) {
+      return res.status(403).json({ message: "You can only manage hostels for your own campus." });
+    }
 
     await q("DELETE FROM campus_hostel_photos WHERE id=?", [req.params.photoId]);
     await removePhotoFile(rows[0].image_url);
@@ -403,6 +492,7 @@ export const deleteHostelPhoto = async (req, res) => {
 
     return res.json({ message: "Photo deleted." });
   } catch (e) {
-    return res.status(500).json({ message: "DB error", error: e.message });
+    console.error("deleteHostelPhoto DB error:", e.message);
+    return res.status(500).json({ message: "DB error" });
   }
 };

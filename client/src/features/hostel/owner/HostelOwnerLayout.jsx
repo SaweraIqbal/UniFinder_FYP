@@ -44,12 +44,12 @@ function SidebarContent({ active, onNavigate, onSignOut, owner, onClose }) {
     <div className="flex flex-col h-full overflow-hidden">
 
       {/* Logo row */}
-      <div className="px-6 pt-4 pb-3 border-b border-slate-700 flex items-center justify-between shrink-0">
+      <div className="px-6 pt-4 pb-3 border-b border-slate-700 flex items-center justify-between shrink-0 bg-white">
         <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 overflow-hidden">
+          <div className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 overflow-hidden bg-white">
             <img src={Logo} alt="UniFinder logo" className="w-full h-full object-contain" />
           </div>
-          <span className="text-white font-bold text-xl leading-none">
+          <span className="text-slate-800 font-bold text-xl leading-none">
             Uni<span className="text-orange-500">Finder</span>
           </span>
         </div>
@@ -181,7 +181,7 @@ export default function HostelOwnerLayout({
           {/* Title block */}
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="text-2xl font-semibold text-slate-800 leading-tight truncate">
+              <h1 className="text-xl font-semibold text-slate-800 leading-tight truncate">
                 {title}
               </h1>
               <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${approvalBadge.cls}`}>
@@ -197,7 +197,7 @@ export default function HostelOwnerLayout({
 
         {/* Content */}
         <main className="flex-1 overflow-y-auto">
-          <div className="mx-auto max-w-6xl px-5 py-8 sm:px-8">{children}</div>
+          <div className="mx-auto max-w-6xl px-4 sm:px-6 py-4 sm:py-6">{children}</div>
         </main>
       </div>
     </div>

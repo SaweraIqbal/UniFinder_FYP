@@ -118,7 +118,11 @@ export function SideSheet() {
 export function EmptyState({ message, icon }) {
   return (
     <div className="flex flex-col items-center justify-center py-16 text-center">
-      <div className="text-4xl mb-4">{icon ?? "🎉"}</div>
+      <div className="mb-4 flex items-center justify-center">
+        {typeof icon === "string"
+          ? <span className="text-4xl">{icon}</span>
+          : icon ?? null}
+      </div>
       <p className="text-slate-500 text-sm max-w-xs leading-relaxed">
         {message}
       </p>
@@ -130,8 +134,8 @@ export function PageHeader({ title, subtitle, action }) {
   return (
     <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 mb-6">
       <div>
-        <h1 className="text-2xl font-semibold text-slate-800">{title}</h1>
-        {subtitle && <p className="text-sm text-slate-500 mt-1">{subtitle}</p>}
+        <h1 className="text-xl font-semibold text-slate-800">{title}</h1>
+        {subtitle && <p className="text-sm text-slate-500 mt-0.5">{subtitle}</p>}
       </div>
       {action && <div>{action}</div>}
     </div>
@@ -236,7 +240,7 @@ export function StatCard({ label, value, sub, icon, onClick }) {
         <p className="text-xs font-medium text-slate-500 uppercase tracking-wide">
           {label}
         </p>
-        <p className="text-2xl font-bold text-slate-800 mt-1">{value}</p>
+        <p className="text-2xl font-semibold text-slate-800 mt-1">{value}</p>
         {sub && <p className="text-xs text-slate-400 mt-1">{sub}</p>}
       </div>
     </Tag>
@@ -244,6 +248,7 @@ export function StatCard({ label, value, sub, icon, onClick }) {
 }
 
 export function formatDate(iso) {
+  if (!iso || Number.isNaN(new Date(iso).getTime())) return "—";
   return new Intl.DateTimeFormat("en-PK", {
     year: "numeric",
     month: "short",
@@ -254,6 +259,7 @@ export function formatDate(iso) {
 }
 
 export function formatShortDate(iso) {
+  if (!iso || Number.isNaN(new Date(iso).getTime())) return "—";
   return new Intl.DateTimeFormat("en-PK", {
     year: "numeric",
     month: "short",

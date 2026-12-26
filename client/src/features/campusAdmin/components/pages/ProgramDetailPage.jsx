@@ -83,8 +83,8 @@ export default function ProgramDetailPage({ program, onBack }) {
     if (!program?.id) { setLoading(false); return; }
     getCampusProgramDetail(program.id)
       .then(({ ok, data }) => {
-        if (!ok || !data?.details) return;
-        const d = data.details;
+        if (!ok || !data) return;
+        const d = data.details || {};
 
         if (d.shifts  !== undefined) setShifts(d.shifts);
         if (d.seats   !== undefined) setSeats(d.seats   ?? "");
@@ -115,31 +115,36 @@ export default function ProgramDetailPage({ program, onBack }) {
   const handleSave = async () => {
     if (!program?.id) return;
     setBusy(true);
-    const activeShifts = Object.entries(shifts)
-      .filter(([, v]) => v)
-      .map(([k]) => k.charAt(0).toUpperCase() + k.slice(1))
-      .join(", ");
+    try {
+      const activeShifts = Object.entries(shifts)
+        .filter(([, v]) => v)
+        .map(([k]) => k.charAt(0).toUpperCase() + k.slice(1))
+        .join(", ");
 
-    const details = {
-      shifts, seats, contact,
-      eligibility, entryTest, testBody, testNote,
-      interviewOn, interviewNote,
-      merit, fees,
-    };
+      const details = {
+        shifts, seats, contact,
+        eligibility, entryTest, testBody, testNote,
+        interviewOn, interviewNote,
+        merit, fees,
+      };
 
-    const { ok } = await saveCampusProgramDetail(program.id, {
-      shifts: activeShifts,
-      duration: duration.trim() || null,
-      fee: tuitionPerSemester(fees),
-      details,
-    });
-    setBusy(false);
-    if (ok) {
-      setSaved(true);
-      toast.success("Changes saved");
-      setTimeout(() => setSaved(false), 3000);
-    } else {
+      const { ok } = await saveCampusProgramDetail(program.id, {
+        shifts: activeShifts,
+        duration: duration.trim() || null,
+        fee: tuitionPerSemester(fees),
+        details,
+      });
+      if (ok) {
+        setSaved(true);
+        toast.success("Changes saved");
+        setTimeout(() => setSaved(false), 3000);
+      } else {
+        toast.error("Save failed. Please try again.");
+      }
+    } catch {
       toast.error("Save failed. Please try again.");
+    } finally {
+      setBusy(false);
     }
   };
 

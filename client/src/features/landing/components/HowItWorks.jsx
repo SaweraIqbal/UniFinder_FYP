@@ -77,7 +77,7 @@ export default function HowItWorks() {
   const currentStep = steps[activeStep];
 
   const isAuthenticated = () => {
-    return localStorage.getItem("token");
+    return sessionStorage.getItem("token");
   };
 
   const handleActionClick = () => {

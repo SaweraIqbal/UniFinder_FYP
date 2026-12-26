@@ -168,7 +168,6 @@ export default function FacilitiesPage() {
   const [discipline,   setDiscipline]   = useState("");
   const [busy,         setBusy]         = useState(false);
   const [saved,        setSaved]        = useState(false);
-  const [dataLoaded,   setDataLoaded]   = useState(false);
 
   useEffect(() => {
     if (!campusId) return;
@@ -184,8 +183,9 @@ export default function FacilitiesPage() {
           setAttendance(data.attendance_policy || "");
           setDiscipline(data.discipline_policy || "");
         }
-      } catch {}
-      setDataLoaded(true);
+      } catch {
+        // Keep the form usable with its defaults if facilities cannot be loaded.
+      }
     })();
   }, [campusId]);
 

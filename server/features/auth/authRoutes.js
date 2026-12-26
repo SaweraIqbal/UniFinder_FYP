@@ -1,4 +1,5 @@
 import express from "express";
+import rateLimit from "express-rate-limit";
 import {
   signup,
   login,
@@ -10,10 +11,22 @@ import {
 import { getUserById,getStudentProfile,Student_Profile,updateStudentProfile } from "./controllers/profilecontroll.js";
 import { verifyToken, authorizeRoles } from "../../shared/middleware/authMiddleware.js";
 const router = express.Router();
-router.post("/signup", signup);
+
+const authStrictLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { message: "Too many requests, please try again later." },
+  skip: (req) =>
+    process.env.NODE_ENV === "development" ||
+    ["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.ip),
+});
+
+router.post("/signup", authStrictLimiter, signup);
 router.post("/verify-email/:token", verifyEmail);
 router.post("/resend-verification", resendVerificationEmail);
-router.post("/login", login);
+router.post("/login", authStrictLimiter, login);
 router.post("/forgot-password", forgotPassword);
 router.post("/reset-password", resetPassword);
 router.get("/user/:id", verifyToken, getUserById);

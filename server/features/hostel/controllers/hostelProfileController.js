@@ -28,8 +28,8 @@ const owned = async (req, res) => {
     return null;
   }
 
-  const expectedType = req.user.role === "campus_hostel" ? "university" : "private";
-  if (rows[0].hostel_type !== expectedType) {
+  const expectedTypes = req.user.role === "campus_hostel" ? ["campus", "university"] : ["private"];
+  if (!expectedTypes.includes(rows[0].hostel_type)) {
     res.status(403).json({ message: "This hostel does not belong to your account type." });
     return null;
   }
@@ -48,7 +48,7 @@ export const getHostelProfile = async (req, res) => {
 };
 
 const allowed = new Set([
-  "name", "hostel_type", "campus_id", "address",
+  "name", "hostel_type", "campus_id", "address", "city",
   "nearby_distance",
   "lat", "lng", "floors",
   "owner_name", "owner_contact",
@@ -57,13 +57,14 @@ const allowed = new Set([
 ]);
 
 const textFields = new Set([
-  "name", "address", "nearby_distance", "owner_name", "owner_contact",
+  "name", "address", "city", "nearby_distance", "owner_name", "owner_contact",
   "warden_name", "warden_contact", "about", "contact_phone"
 ]);
 
 const lengthLimits = {
   name: 255,
   address: 2000,
+  city: 100,
   nearby_distance: 255,
   owner_name: 150,
   owner_contact: 50,
@@ -101,7 +102,7 @@ export const updateHostelProfile = async (req, res) => {
 
       if (
         key === "hostel_type" &&
-        !["private", "university"].includes(v)
+        !["private", "campus"].includes(v)
       ) {
         return res.status(400).json({
           message: "Invalid hostel type"
@@ -174,7 +175,7 @@ export const updateHostelProfile = async (req, res) => {
       return res.status(400).json({ message: "Hostel campus cannot be changed" });
     }
 
-    if (nextType === "university" && !nextCampus) {
+    if (nextType === "campus" && !nextCampus) {
       return res.status(400).json({
         message: "Campus hostel requires campus_id"
       });

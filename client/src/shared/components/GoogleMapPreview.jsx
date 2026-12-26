@@ -25,17 +25,17 @@ export default function GoogleMapPreview({
     const base = "https://www.google.com/maps/embed/v1/";
     if (hasCoords) {
       src =
-        `${base}place?key=${KEY}` +
+        `${base}place?key=${encodeURIComponent(KEY)}` +
         `&q=${numLat},${numLng}` +
         `&zoom=${zoom}`;
     } else if (textQuery) {
       src =
-        `${base}place?key=${KEY}` +
+        `${base}place?key=${encodeURIComponent(KEY)}` +
         `&q=${encodeURIComponent(textQuery)}` +
         `&zoom=${zoom}`;
     } else {
       src =
-        `${base}view?key=${KEY}` +
+        `${base}view?key=${encodeURIComponent(KEY)}` +
         `&center=${DEFAULT_LAT},${DEFAULT_LNG}` +
         `&zoom=5`;
     }

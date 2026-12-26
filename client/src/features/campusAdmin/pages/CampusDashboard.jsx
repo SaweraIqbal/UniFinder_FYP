@@ -12,7 +12,14 @@ export default function CampusDashboard() {
   const navigate = useNavigate();
   const { user, logout: authLogout } = useAuth();
   const uid  = user?.id || sessionStorage.getItem("userId");
-  const userObj = user || JSON.parse(sessionStorage.getItem("user") || "{}");
+  const storedUser = (() => {
+    try {
+      return JSON.parse(sessionStorage.getItem("user") || "{}");
+    } catch {
+      return {};
+    }
+  })();
+  const userObj = user || storedUser;
 
   const [request, setRequest] = useState(undefined);
   const [loading, setLoading] = useState(true);

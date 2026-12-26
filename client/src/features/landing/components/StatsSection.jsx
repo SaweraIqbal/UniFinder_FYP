@@ -5,6 +5,8 @@ function StatsSection() {
   const ref = useRef();
 
   useEffect(() => {
+    if (!ref.current) return;
+
     const observer = new IntersectionObserver(
       ([entry]) => setVisible(entry.isIntersecting),
       { threshold: 0.3 },
@@ -35,7 +37,7 @@ function StatsSection() {
                     ? "delay-150"
                     : idx === 2
                       ? "delay-300"
-                      : "delay-450"
+                      : "delay-[450ms]"
               } ${
                 visible
                   ? "opacity-100 translate-y-0"

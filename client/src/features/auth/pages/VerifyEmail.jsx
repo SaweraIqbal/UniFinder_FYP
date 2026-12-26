@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { API, resendVerificationEmail } from "../../../shared/api/client";
 import { useAuth } from "../AuthContext";
@@ -18,7 +18,7 @@ async function resolveNextPage(role, token) {
         headers: { Authorization: `Bearer ${token}` },
       });
       if (!response.ok) throw new Error(`hostels/mine returned ${response.status}`);
-      const data = await response.json();
+      const data = await response.json().catch(() => ({}));
       const registrations = Array.isArray(data.hostels) ? data.hostels : [];
       if (registrations.some((hostel) => hostel.status === "approved")) {
         return "/hostel/dashboard";
@@ -50,6 +50,7 @@ function VerifyEmail() {
   const [email, setEmail] = useState("");
   const [resendMessage, setResendMessage] = useState("");
   const [resending, setResending] = useState(false);
+  const verifyStartedRef = useRef(false);
 
   const heading = state.loading
     ? "Verifying your email..."
@@ -59,7 +60,10 @@ function VerifyEmail() {
 
   // Bug 1 fix: auto-trigger verification on mount instead of requiring a button click
   useEffect(() => {
-    if (token) verify();
+    if (token && !verifyStartedRef.current) {
+      verifyStartedRef.current = true;
+      verify();
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -77,7 +81,7 @@ function VerifyEmail() {
       const response = await fetch(`${API}/api/auth/verify-email/${encodeURIComponent(token)}`, {
         method: "POST",
       });
-      const data = await response.json();
+      const data = await response.json().catch(() => ({}));
 
       if (response.ok && data.token && data.user) {
         // Bug 2 fix: call login() first; only persist to sessionStorage after it succeeds.
@@ -163,7 +167,7 @@ function VerifyEmail() {
         {state.complete && !state.loading && state.success && !state.alreadyVerified && state.nextPage && (
           <>
             <p className="mt-4 text-sm text-gray-500">
-              Opening your registration page...
+              Redirecting you now...
             </p>
             <button
               type="button"

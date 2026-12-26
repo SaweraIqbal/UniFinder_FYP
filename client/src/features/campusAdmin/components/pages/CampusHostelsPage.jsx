@@ -12,19 +12,21 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  Banknote,
   BedDouble,
   Edit2,
   MapPin,
+  Phone,
   Plus,
   RefreshCw,
   Trash2,
+  TriangleAlert,
   X,
 } from "lucide-react";
 import { toast } from "react-toastify";
 import {
   Card,
   ConfirmModal,
-  DangerBtn,
   EmptyState,
   FilterChip,
   FormInput,
@@ -151,10 +153,10 @@ function CoordPreview({ form, campusLat, campusLng }) {
   const tooFar = km > 5;
 
   return (
-    <p className={`text-[11px] mt-1 font-medium ${tooFar ? "text-red-500" : "text-emerald-600"}`}>
+    <p className={`text-[11px] mt-1 font-medium flex items-center gap-1 ${tooFar ? "text-red-500" : "text-emerald-600"}`}>
       {tooFar
-        ? `⚠ ${km.toFixed(1)} km — exceeds 5 km campus radius`
-        : `✓ ${km.toFixed(1)} km from campus${manualDist === null ? " (will auto-save)" : ""}`}
+        ? <><TriangleAlert size={11} strokeWidth={2} /> {km.toFixed(1)} km — exceeds 5 km campus radius</>
+        : <><MapPin size={11} strokeWidth={2} /> {km.toFixed(1)} km from campus{manualDist === null ? " (will auto-save)" : ""}</>}
     </p>
   );
 }
@@ -360,7 +362,7 @@ function HostelForm({ hostel, campusLat, campusLng, onSave, onCancel, busy }) {
                 const updated = { ...f, latitude: String(la), longitude: String(ln) };
                 if (campusLat != null && campusLng != null) {
                   const dist = haversineKm(campusLat, campusLng, toNum(la), toNum(ln));
-                  if (dist != null) updated.distance_km = String(dist);
+                  if (Number.isFinite(dist)) updated.distance_km = String(Number(dist.toFixed(2)));
                 }
                 return updated;
               });
@@ -415,10 +417,30 @@ function HostelCard({ hostel, onEdit, onDelete }) {
       <DistanceBadge distKm={hostel.distance_km != null ? Number(hostel.distance_km) : null} />
 
       <div className="flex flex-wrap gap-3 text-xs text-slate-500">
-        {hostel.rooms != null && <span>🛏 {hostel.rooms} rooms</span>}
-        {hostel.rent_min && <span>💰 Rs {Number(hostel.rent_min).toLocaleString("en-PK")}/mo</span>}
-        {hostel.address && <span>📍 {hostel.address}</span>}
-        {hostel.contact && <span>📞 {hostel.contact}</span>}
+        {hostel.rooms != null && (
+          <span className="flex items-center gap-1">
+            <BedDouble size={12} className="text-slate-400 shrink-0" />
+            {hostel.rooms} rooms
+          </span>
+        )}
+        {hostel.rent_min && (
+          <span className="flex items-center gap-1">
+            <Banknote size={12} className="text-slate-400 shrink-0" />
+            Rs {Number(hostel.rent_min).toLocaleString("en-PK")}/mo
+          </span>
+        )}
+        {hostel.address && (
+          <span className="flex items-center gap-1">
+            <MapPin size={12} className="text-slate-400 shrink-0" />
+            {hostel.address}
+          </span>
+        )}
+        {hostel.contact && (
+          <span className="flex items-center gap-1">
+            <Phone size={12} className="text-slate-400 shrink-0" />
+            {hostel.contact}
+          </span>
+        )}
       </div>
 
       {amenities.length > 0 && (

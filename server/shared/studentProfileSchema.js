@@ -53,7 +53,9 @@ const NEW_TABLES = [
     supervisor           VARCHAR(200)  NULL,
     created_at           DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at           DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    INDEX idx_sar_user (user_uid)
+    INDEX idx_sar_user (user_uid),
+    CONSTRAINT fk_sar_user FOREIGN KEY (user_uid)
+      REFERENCES Student_signup(id) ON DELETE CASCADE
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`,
 
   // entry test scores
@@ -69,7 +71,9 @@ const NEW_TABLES = [
     scorecard_url  VARCHAR(500)  NULL,
     created_at     DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at     DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    INDEX idx_sts_user (user_uid)
+    INDEX idx_sts_user (user_uid),
+    CONSTRAINT fk_sts_user FOREIGN KEY (user_uid)
+      REFERENCES Student_signup(id) ON DELETE CASCADE
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`,
 
   // research profile (1:1 per student)
@@ -98,7 +102,9 @@ const NEW_TABLES = [
     doi_link        VARCHAR(500)  NULL,
     hec_category    VARCHAR(20)   NULL,
     created_at      DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    INDEX idx_spub_user (user_uid)
+    INDEX idx_spub_user (user_uid),
+    CONSTRAINT fk_spub_user FOREIGN KEY (user_uid)
+      REFERENCES Student_signup(id) ON DELETE CASCADE
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`,
 
   // references / referees
@@ -114,7 +120,9 @@ const NEW_TABLES = [
     known_duration VARCHAR(50)   NULL,
     created_at     DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at     DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    INDEX idx_sref_user (user_uid)
+    INDEX idx_sref_user (user_uid),
+    CONSTRAINT fk_sref_user FOREIGN KEY (user_uid)
+      REFERENCES Student_signup(id) ON DELETE CASCADE
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`,
 
   // experience, awards, certifications, extracurriculars
@@ -131,7 +139,9 @@ const NEW_TABLES = [
     document_url   VARCHAR(500)  NULL,
     created_at     DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at     DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    INDEX idx_sexp_user (user_uid)
+    INDEX idx_sexp_user (user_uid),
+    CONSTRAINT fk_sexp_user FOREIGN KEY (user_uid)
+      REFERENCES Student_signup(id) ON DELETE CASCADE
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`,
 
   // admission preferences (1:1)
@@ -187,6 +197,44 @@ export default async function initStudentProfileSchema(db) {
       await addColumnIfMissing(db, "Student_Profile", col, def);
     } catch (err) {
       console.error(`[studentProfileSchema] Student_Profile.${col}:`, err.message);
+    }
+  }
+
+  // 3. Add FK constraints to tables that may already exist without them.
+  //    Check information_schema first; catch gracefully if orphaned rows
+  //    prevent adding the constraint — never delete data or crash on failure.
+  const fkMigrations = [
+    { table: "student_academic_records", constraint: "fk_sar_user", column: "user_uid" },
+    { table: "student_test_scores",      constraint: "fk_sts_user", column: "user_uid" },
+    { table: "student_publications",     constraint: "fk_spub_user", column: "user_uid" },
+    { table: "student_references",       constraint: "fk_sref_user", column: "user_uid" },
+    { table: "student_experience",       constraint: "fk_sexp_user", column: "user_uid" },
+  ];
+  for (const { table, constraint, column } of fkMigrations) {
+    try {
+      const rows = await q(
+        db,
+        `SELECT COUNT(*) AS c FROM information_schema.KEY_COLUMN_USAGE
+         WHERE table_schema = DATABASE()
+           AND table_name   = ?
+           AND constraint_name = ?`,
+        [table, constraint]
+      );
+      if (rows[0].c > 0) continue; // already exists
+      await q(
+        db,
+        `ALTER TABLE \`${table}\`
+         ADD CONSTRAINT \`${constraint}\`
+         FOREIGN KEY (\`${column}\`) REFERENCES Student_signup(id) ON DELETE CASCADE`
+      );
+      console.log(`[studentProfileSchema] Added FK ${constraint} on ${table}`);
+    } catch (err) {
+      // ER_ROW_IS_REFERENCED_2 / ER_NO_REFERENCED_ROW_2 / ER_CANNOT_ADD_FOREIGN
+      // means orphaned rows exist — log and continue, do NOT crash or delete data
+      console.error(
+        `[studentProfileSchema] Could not add FK ${constraint} on ${table} ` +
+        `(orphaned rows or existing constraint): ${err.message}`
+      );
     }
   }
 

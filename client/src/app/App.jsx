@@ -24,6 +24,7 @@ const HostelOwnerDashboard        = lazy(() => import("../features/hostel/pages/
 const HostelRegistrationPage      = lazy(() => import("../features/hostel/pages/HostelRegistrationPage.jsx"));
 const HostelRegistrationStatusPage = lazy(() => import("../features/hostel/pages/HostelRegistrationStatusPage.jsx"));
 const HostelDetailPage            = lazy(() => import("../features/hostel/pages/HostelDetailPage.jsx"));
+const HostelListingPage           = lazy(() => import("../features/hostel/pages/HostelListingPage.jsx"));
 const CampusRegisterPage          = lazy(() => import("../features/campusRegistration/pages/CampusRegisterPage.jsx"));
 const CampusRegistrationStatusPage = lazy(() => import("../features/campusRegistration/pages/CampusRegistrationStatusPage.jsx"));
 const AdminDashboard              = lazy(() => import("../features/admin/pages/AdminDashboard.jsx"));
@@ -186,38 +187,49 @@ function App() {
                   </ProtectedRouteEager>
                 }
               />
+              {/* ── Guest browsing enabled (mandatory login DISABLED — comment
+                  back in to re-enable) ──────────────────────────────────────
+                  Guest users can now browse campuses, university profiles and
+                  comparisons without logging in. To re-enable the mandatory
+                  student login, restore each ProtectedRouteEager wrapper
+                  exactly as shown below. ───────────────────────────────── */}
               <Route
                 path="/universities/:id"
                 element={
-                  <ProtectedRouteEager role="student">
-                    <UniversityDetailPage />
-                  </ProtectedRouteEager>
+                  // <ProtectedRouteEager role="student">
+                  //   <UniversityDetailPage />
+                  // </ProtectedRouteEager>
+                  <UniversityDetailPage />
                 }
               />
               <Route
                 path="/campus-detail"
                 element={
-                  <ProtectedRouteEager role="student">
-                    <CampusDetailPage />
-                  </ProtectedRouteEager>
+                  // <ProtectedRouteEager role="student">
+                  //   <CampusDetailPage />
+                  // </ProtectedRouteEager>
+                  <CampusDetailPage />
                 }
               />
               <Route
                 path="/compare-campuses"
                 element={
-                  <ProtectedRouteEager role="student">
-                    <CompareCampusesPage />
-                  </ProtectedRouteEager>
+                  // <ProtectedRouteEager role="student">
+                  //   <CompareCampusesPage />
+                  // </ProtectedRouteEager>
+                  <CompareCampusesPage />
                 }
               />
               <Route
                 path="/homepage"
                 element={
-                  <ProtectedRouteEager role="student">
-                    <HomePage />
-                  </ProtectedRouteEager>
+                  // <ProtectedRouteEager role="student">
+                  //   <HomePage />
+                  // </ProtectedRouteEager>
+                  <HomePage />
                 }
               />
+              <Route path="/hostels" element={<HostelListingPage />} />
               <Route path="/hostels/:id" element={<HostelDetailPage />} />
             </Route>
 

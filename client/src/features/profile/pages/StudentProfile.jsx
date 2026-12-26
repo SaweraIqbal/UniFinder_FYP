@@ -15,7 +15,7 @@
  * The backend /completeness endpoint is still called once on mount so the
  * persisted % stays in sync with the DB.
  */
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback } from "react";
 import "react-toastify/dist/ReactToastify.css";
 
 import {
@@ -26,10 +26,7 @@ import {
   fetchTestScores,
   fetchPreferences,
 } from "../api/studentProfile.js";
-import {
-  computeCompletionClient,
-  LEVELS,
-} from "../config/profileRequirements.js";
+import { computeCompletionClient } from "../config/profileRequirements.js";
 import { fileUrl } from "../../../shared/api/client.js";
 import { useAuth } from "../../auth/AuthContext.jsx";
 
@@ -75,7 +72,7 @@ export default function StudentProfile() {
       fetchTestScores(),
       fetchPreferences(),
       fetchCompleteness(), // syncs DB persistence on mount
-    ]).then(([profRes, acadRes, testRes, prefRes, _compRes]) => {
+    ]).then(([profRes, acadRes, testRes, prefRes]) => {
       if (!alive) return;
       const prof = profRes.ok ? profRes.data : null;
       const acad = acadRes.ok ? acadRes.data : [];

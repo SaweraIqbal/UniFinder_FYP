@@ -1,10 +1,14 @@
+import path from "path";
 import { v4 as uuidv4 } from "uuid";
 import db from "../../../shared/db.js";
+import { PRIVATE_UPLOADS_DIR, resolveStoredFile } from "../../../shared/paths.js";
 import { sendNotification, sendEmail } from "../../../shared/email/emailService.js";
+
+const PRIVATE_VERIFICATION_DIR = path.join(PRIVATE_UPLOADS_DIR, "university-verification");
 
 const fileUrl = (files, field) =>
   files && files[field] && files[field][0]
-    ? `/uploads/${files[field][0].filename}`
+    ? `/api/university/documents/${files[field][0].filename}`
     : null;
 
 // ── Phone normalizer (mirrors universityAdminApplicationController) ───────────
@@ -31,8 +35,8 @@ const _normalizePhone = (value) => {
      authorization_letter (file, opt)
 ───────────────────────────────────────────────────────────────── */
 export const submitVerification = (req, res) => {
+  const userId = req.user?.id;
   const {
-    userId,
     full_name,
     designation,
     university_id,
@@ -44,7 +48,7 @@ export const submitVerification = (req, res) => {
 
   if (!userId || !full_name?.trim() || !university_id || !official_email?.trim()) {
     return res.status(400).json({
-      message: "userId, full_name, university_id and official_email are required.",
+      message: "full_name, university_id and official_email are required.",
     });
   }
 
@@ -57,7 +61,10 @@ export const submitVerification = (req, res) => {
      ORDER BY created_at DESC LIMIT 1`,
     [userId],
     (err, existing) => {
-      if (err) return res.status(500).json({ message: "DB error", error: err.message });
+      if (err) {
+        console.error("submitUniversityAdminApplication lookup failed:", err.message);
+        return res.status(500).json({ message: "DB error" });
+      }
 
       if (existing.length > 0) {
         const s = existing[0].status;
@@ -91,8 +98,10 @@ export const submitVerification = (req, res) => {
             letterUrl,
           ],
           (insertErr) => {
-            if (insertErr)
-              return res.status(500).json({ message: "DB error", error: insertErr.message });
+            if (insertErr) {
+              console.error("submitUniversityAdminApplication insert failed:", insertErr.message);
+              return res.status(500).json({ message: "DB error" });
+            }
 
             db.query(
               "SELECT id, email FROM Student_signup WHERE role = 'admin'",
@@ -152,6 +161,9 @@ export const getMyVerification = (req, res) => {
   if (!uid || uid === "undefined" || uid === "null") {
     return res.status(400).json({ message: "Invalid user ID." });
   }
+  if (String(uid) !== String(req.user?.id) && req.user?.role !== "admin") {
+    return res.status(403).json({ message: "Forbidden" });
+  }
 
   db.query(
     `SELECT
@@ -172,7 +184,10 @@ export const getMyVerification = (req, res) => {
      ORDER BY a.created_at DESC LIMIT 1`,
     [uid],
     (err, appRows) => {
-      if (err) return res.status(500).json({ message: "DB error", error: err.message });
+      if (err) {
+        console.error("getMyVerification application lookup failed:", err.message);
+        return res.status(500).json({ message: "DB error" });
+      }
 
       if (appRows.length) {
         const row = appRows[0];
@@ -193,7 +208,8 @@ export const getMyVerification = (req, res) => {
             if (err2.code === "ER_NO_SUCH_TABLE") {
               return res.status(404).json({ message: "No application found." });
             }
-            return res.status(500).json({ message: "DB error", error: err2.message });
+            console.error("getMyVerification fallback lookup failed:", err2.message);
+            return res.status(500).json({ message: "DB error" });
           }
           if (!uvRows.length) return res.status(404).json({ message: "No application found." });
           return res.status(200).json(uvRows[0]);
@@ -204,10 +220,11 @@ export const getMyVerification = (req, res) => {
 };
 
 export const submitDocuments = (req, res) => {
-  const { user_uid, universityName, registrationNo, address, contactNo } = req.body;
+  const user_uid = req.user?.id;
+  const { universityName, registrationNo, address, contactNo } = req.body;
 
   if (!user_uid || !universityName) {
-    return res.status(400).json({ message: "university name and user are required" });
+    return res.status(400).json({ message: "university name is required" });
   }
 
   const id = uuidv4();
@@ -232,7 +249,10 @@ export const submitDocuments = (req, res) => {
       fileUrl(files, "universityLogo"),
     ],
     (err) => {
-      if (err) return res.status(500).json({ message: "DB error", error: err.message });
+      if (err) {
+        console.error("submitDocuments DB error:", err.message);
+        return res.status(500).json({ message: "DB error" });
+      }
       return res.status(201).json({
         message: "Documents submitted successfully. Waiting for admin approval.",
         id,
@@ -286,7 +306,7 @@ export const listRequests = (req, res) => {
         if (err.code === "ER_NO_SUCH_TABLE") {
           return res.status(200).json([]);
         }
-        return res.status(500).json({ message: "DB error", error: err.message });
+        return res.status(500).json({ message: "DB error" });
       }
       return res.status(200).json(rows);
     },
@@ -308,7 +328,7 @@ export const approveRequest = (req, res) => {
     (err, rows) => {
       if (err) {
         console.error("[approveRequest] SELECT error:", err.message);
-        return res.status(500).json({ message: "DB error", error: err.message });
+        return res.status(500).json({ message: "DB error" });
       }
       if (!rows.length) return res.status(404).json({ message: "Application not found." });
 
@@ -345,7 +365,7 @@ export const approveRequest = (req, res) => {
       doApproveUpdate((err2, result) => {
           if (err2) {
             console.error("[approveRequest] UPDATE applications error:", err2.message);
-            return res.status(500).json({ message: "DB error", error: err2.message });
+            return res.status(500).json({ message: "DB error" });
           }
           if (result.affectedRows === 0) {
             return res.status(409).json({ message: "Application was modified concurrently. Please refresh and try again." });
@@ -361,7 +381,7 @@ export const approveRequest = (req, res) => {
                   console.warn("[approveRequest] owner_uid duplicate — user already owns a university, proceeding.");
                 } else {
                   console.error("[approveRequest] UPDATE universities error:", err3.message);
-                  return res.status(500).json({ message: "DB error", error: err3.message });
+                  return res.status(500).json({ message: "DB error" });
                 }
               }
 
@@ -371,7 +391,7 @@ export const approveRequest = (req, res) => {
                 (err4) => {
                   if (err4) {
                     console.error("[approveRequest] UPDATE Student_signup error:", err4.message);
-                    return res.status(500).json({ message: "DB error", error: err4.message });
+                    return res.status(500).json({ message: "DB error" });
                   }
 
                   db.query(
@@ -439,7 +459,10 @@ export const rejectRequest = (req, res) => {
      WHERE a.id = ? LIMIT 1`,
     [id],
     (err, rows) => {
-      if (err) return res.status(500).json({ message: "DB error", error: err.message });
+      if (err) {
+        console.error("[rejectRequest] SELECT error:", err.message);
+        return res.status(500).json({ message: "DB error" });
+      }
       if (!rows.length) return res.status(404).json({ message: "Application not found." });
 
       const app = rows[0];
@@ -447,10 +470,18 @@ export const rejectRequest = (req, res) => {
       db.query(
         `UPDATE applications
          SET status='rejected', reject_reason=?, reviewed_by=?, reviewed_at=NOW()
-         WHERE id=?`,
+         WHERE id=? AND LOWER(status) = 'pending'`,
         [reason, reviewerUid, id],
-        (err2) => {
-          if (err2) return res.status(500).json({ message: "DB error", error: err2.message });
+        (err2, result) => {
+          if (err2) {
+            console.error("[rejectRequest] UPDATE applications error:", err2.message);
+            return res.status(500).json({ message: "DB error" });
+          }
+          if (result.affectedRows === 0) {
+            return res.status(409).json({
+              message: "Application was modified or already reviewed. Please refresh and try again.",
+            });
+          }
 
           db.query(
             `UPDATE university_verification
@@ -492,6 +523,42 @@ export const rejectRequest = (req, res) => {
           });
         },
       );
+    },
+  );
+};
+
+export const downloadVerificationDocument = (req, res) => {
+  const safeFilename = path.basename(String(req.params.filename || ""));
+  if (!safeFilename || safeFilename === "." || safeFilename === "..") {
+    return res.status(400).json({ message: "Invalid filename" });
+  }
+
+  const targetUrl = `/api/university/documents/${safeFilename}`;
+  db.query(
+    `SELECT user_uid FROM university_verification
+     WHERE hec_certificate_url = ?
+        OR charter_certificate_url = ?
+        OR accreditation_document_url = ?
+        OR university_logo_url = ?
+     LIMIT 1`,
+    [targetUrl, targetUrl, targetUrl, targetUrl],
+    (err, rows) => {
+      if (err) {
+        console.error("downloadVerificationDocument DB error:", err.message);
+        return res.status(500).json({ message: "DB error" });
+      }
+      if (!rows.length) {
+        return res.status(404).json({ message: "Document not found." });
+      }
+      if (String(rows[0].user_uid) !== String(req.user?.id) && req.user?.role !== "admin") {
+        return res.status(403).json({ message: "Forbidden" });
+      }
+
+      const filePath = resolveStoredFile(path.join(PRIVATE_VERIFICATION_DIR, safeFilename), PRIVATE_VERIFICATION_DIR);
+      if (!filePath) {
+        return res.status(404).json({ message: "Document file not found." });
+      }
+      return res.download(filePath, safeFilename);
     },
   );
 };

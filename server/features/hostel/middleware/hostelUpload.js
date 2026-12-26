@@ -3,12 +3,13 @@ import multer from "multer";
 import path from "path";
 import fs from "fs";
 import crypto from "crypto";
-import { UPLOADS_DIR } from "../../../shared/paths.js";
+import { UPLOADS_DIR, PRIVATE_UPLOADS_DIR } from "../../../shared/paths.js";
 
-const uploadRoot = path.join(UPLOADS_DIR, "hostels");
+const publicUploadRoot = path.join(UPLOADS_DIR, "hostels");
+const privateUploadRoot = path.join(PRIVATE_UPLOADS_DIR, "hostels");
 
-const createUploader = (folder, maxSize, extensions) => {
-  const directory = path.join(uploadRoot, folder);
+const createUploader = (rootDir, folder, maxSize, extensions) => {
+  const directory = path.join(rootDir, folder);
   fs.mkdirSync(directory, { recursive: true });
 
   return multer({
@@ -45,12 +46,14 @@ const createUploader = (folder, maxSize, extensions) => {
 };
 
 export const hostelPhotoUpload = createUploader(
+  publicUploadRoot,
   "photos",
   5 * 1024 * 1024,
   [".jpg", ".jpeg", ".png", ".webp"]
 );
 
 export const hostelDocumentUpload = createUploader(
+  privateUploadRoot,
   "documents",
   10 * 1024 * 1024,
   [".pdf", ".jpg", ".jpeg", ".png"]

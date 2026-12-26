@@ -5,12 +5,13 @@
  *
  * 1. avatarUpload  — profile photos only.
  *    Stored at: /uploads/students/{userId}/avatar/avatar{ext} (public)
+ *    Allowed types: JPG, JPEG, PNG, WEBP — max 10 MB.
  *
  * 2. studentUpload (default) — all other student documents.
  *    Stored at: /uploads/students/{userId}/documents/{timestamp}-{name}{ext}
  *    (private, auth-gated)
  *
- * Allowed types for both: PDF, JPG, JPEG, PNG  — max 10 MB.
+ * Allowed types for documents: PDF, JPG, JPEG, PNG  — max 10 MB.
  */
 
 import multer from "multer";

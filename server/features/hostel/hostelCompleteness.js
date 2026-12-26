@@ -43,7 +43,8 @@ export function evaluateHostelCompletion(
   const menu = parseObject(mess.menuManual) || {};
   const policies = parseArray(listing?.hostel_rules);
 
-  const isCampusHostel = hostel.hostel_type === "university";
+  const isCampusHostel =
+    hostel.hostel_type === "campus" || hostel.hostel_type === "university";
 
   const hasMessAnswer =
     typeof mess.available === "boolean" &&

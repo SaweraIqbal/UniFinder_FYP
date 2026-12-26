@@ -10,7 +10,7 @@ import {
   X,
   XCircle,
 } from "lucide-react";
-import { API, authHeaders } from "../api/client";
+import { API, authHeaders, fileUrl } from "../api/client";
 
 const STATUS_LABELS = {
   pending_admin: "Pending super admin",
@@ -22,6 +22,8 @@ const STATUS_LABELS = {
 const formatDate = (value) => value
   ? new Date(value).toLocaleDateString("en-PK", { day: "2-digit", month: "short", year: "numeric" })
   : "-";
+
+const isCampusHostel = (hostel) => hostel?.hostel_type === "campus" || hostel?.hostel_type === "university";
 
 const formatRent = (value) => {
   const amount = Number(value);
@@ -149,7 +151,7 @@ export default function HostelReviewDashboard({ reviewer, campus, onQueueChange 
       link.href = url;
       link.download = documentItem.original_name || "hostel-document";
       link.click();
-      URL.revokeObjectURL(url);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (e) {
       setError(e.message);
     }
@@ -226,7 +228,7 @@ export default function HostelReviewDashboard({ reviewer, campus, onQueueChange 
                   return <tr key={hostel.id} className="border-b border-slate-50 last:border-0 hover:bg-slate-50/70">
                     <td className="px-5 py-4"><p className="font-semibold text-slate-800">{hostel.name}</p><p className="mt-0.5 text-xs text-slate-500">{hostel.owner_name} | {hostel.owner_email}</p></td>
                     <td className="px-5 py-4 text-sm text-slate-600">{hostel.campus_name || "Independent hostel"}</td>
-                    <td className="px-5 py-4 text-sm capitalize text-slate-600">{hostel.hostel_type === "university" ? "Campus" : "Private"} | {hostel.gender || "-"}</td>
+                    <td className="px-5 py-4 text-sm capitalize text-slate-600">{isCampusHostel(hostel) ? "Campus" : "Private"} | {hostel.gender || "-"}</td>
                     <td className="px-5 py-4 text-sm text-slate-600">{formatDate(hostel.created_at)}</td>
                     <td className="px-5 py-4"><span className={`rounded-full px-3 py-1 text-xs font-semibold ${statusClass(hostel.status)}`}>{label}</span></td>
                     <td className="px-5 py-4"><button onClick={() => openDrawer(hostel)} className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Review</button></td>
@@ -244,7 +246,7 @@ export default function HostelReviewDashboard({ reviewer, campus, onQueueChange 
                 <span className={`rounded-full px-3 py-1 text-xs font-semibold ${statusClass(selected.status)}`}>{STATUS_LABELS[selected.status] || selected.status}</span>
                 <h2 className="mt-2 truncate text-xl font-bold text-slate-800">{selected.name}</h2>
                 <p className="mt-1 text-sm text-slate-500">
-                  {selected.hostel_type === "university" ? "Campus hostel" : "Independent hostel"} · submitted {formatDate(selected.created_at)}
+                  {isCampusHostel(selected) ? "Campus hostel" : "Independent hostel"} · submitted {formatDate(selected.created_at)}
                 </p>
               </div>
               <button onClick={() => setSelected(null)} disabled={busy} aria-label="Close review panel" className="shrink-0 rounded-lg p-2 text-slate-400 hover:bg-slate-100"><X size={18} /></button>
@@ -278,7 +280,7 @@ export default function HostelReviewDashboard({ reviewer, campus, onQueueChange 
               )}
 
               {reviewer === "admin" &&
-                selected.hostel_type === "university" &&
+                isCampusHostel(selected) &&
                 selected.status === "pending_admin" && (
                   <p className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">
                     Approved by the campus admin. Your final approval unlocks the
@@ -300,7 +302,7 @@ export default function HostelReviewDashboard({ reviewer, campus, onQueueChange 
                 {(selected.photos || []).length ? (
                   <div className="grid grid-cols-3 gap-2">
                     {selected.photos.map((photo) => (
-                      <img key={photo.id} src={`${API}${photo.image_url}`} alt={photo.caption || selected.name} className="h-24 w-full rounded-lg border border-slate-100 object-cover" />
+                      <img key={photo.id} src={fileUrl(photo.image_url)} alt={photo.caption || selected.name} className="h-24 w-full rounded-lg border border-slate-100 object-cover" />
                     ))}
                   </div>
                 ) : (

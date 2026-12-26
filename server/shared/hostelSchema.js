@@ -13,9 +13,10 @@ const createHostelSchema = async (db) => {
       id VARCHAR(255) PRIMARY KEY,
       owner_uid VARCHAR(255) NOT NULL,
       name VARCHAR(255) NOT NULL,
-      hostel_type ENUM('private', 'university') NOT NULL,
+      hostel_type ENUM('private', 'campus') NOT NULL,
       campus_id VARCHAR(255) NULL,
       address TEXT NULL,
+      city VARCHAR(100) NULL,
       nearby_distance VARCHAR(255) NULL,
       floors INT NULL,
       owner_name VARCHAR(150) NULL,
@@ -183,7 +184,7 @@ const createHostelSchema = async (db) => {
   await query(db, "ALTER TABLE hostels MODIFY COLUMN status VARCHAR(30) NOT NULL DEFAULT 'pending_admin'");
   await query(db, `UPDATE hostels
     SET status = CASE
-      WHEN hostel_type = 'university' THEN 'pending_campus'
+      WHEN hostel_type = 'campus' THEN 'pending_campus'
       ELSE 'pending_admin'
     END
     WHERE status = 'draft'`);
@@ -195,6 +196,7 @@ const createHostelSchema = async (db) => {
     ["owner_contact", "VARCHAR(50) NULL"],
     ["warden_name", "VARCHAR(150) NULL"],
     ["warden_contact", "VARCHAR(50) NULL"],
+    ["city", "VARCHAR(100) NULL"],
   ];
   for (const [column, definition] of hostelColumns) {
     const rows = await query(
@@ -228,7 +230,7 @@ const createHostelSchema = async (db) => {
   try {
     await query(db, `UPDATE hostels
       SET status = CASE
-        WHEN hostel_type = 'university' THEN 'pending_campus'
+        WHEN hostel_type = 'campus' THEN 'pending_campus'
         ELSE 'pending_admin'
       END
       WHERE status = 'under_review'`);

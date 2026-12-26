@@ -78,7 +78,8 @@ export default function DatePicker({
 
   // Keep calendar view in sync when value changes externally
   useEffect(() => {
-    if (parsed) { setViewY(parsed.y); setViewM(parsed.m); }
+    const p = parseISO(value);
+    if (p) { setViewY(p.y); setViewM(p.m); }
   }, [value]);
 
   // Close on outside click

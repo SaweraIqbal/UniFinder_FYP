@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+﻿import { useEffect, useState } from "react";
 import { toast } from 'react-toastify';
 import { Clock, PencilLine, MapPin, ChevronDown } from 'lucide-react';
 import GoogleMapPreview from '../../../shared/components/GoogleMapPreview';
@@ -26,7 +26,7 @@ const VERIFICATION = {
 
 const card = 'rounded-2xl border border-slate-200 bg-white shadow-sm';
 const input =
-  'w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#ff6a00] focus:outline-none focus:ring-2 focus:ring-orange-200 disabled:bg-slate-50 disabled:text-slate-500';
+  'w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-200 disabled:bg-slate-50 disabled:text-slate-500';
 
 function Field({ label, error, children, htmlFor }) {
   return (
@@ -53,7 +53,7 @@ function Segmented({ value, options, onChange, disabled, label }) {
           onClick={() => onChange(o.value)}
           className={`flex-1 rounded-lg px-4 py-2.5 text-sm font-medium transition-colors disabled:cursor-not-allowed ${
             value === o.value
-              ? 'bg-white text-[#ff6a00] shadow-sm'
+              ? 'bg-white text-orange-500 shadow-sm'
               : 'text-slate-500 hover:text-slate-700'
           }`}
         >
@@ -67,7 +67,7 @@ function Segmented({ value, options, onChange, disabled, label }) {
 function SectionHeader({ icon: Icon, title, subtitle }) {
   return (
     <div className="flex items-center gap-4 border-b border-slate-100 px-6 py-5">
-      <div className="grid h-10 w-10 place-items-center rounded-xl bg-orange-50 text-[#ff6a00]">
+      <div className="grid h-10 w-10 place-items-center rounded-xl bg-orange-50 text-orange-500">
         <Icon size={18} />
       </div>
       <div>
@@ -84,14 +84,18 @@ export default function ProfileSection({
   campuses = [],
   hostelRole = "hostel",
 }) {
-  const [form, setForm] = useState({ ...initial, gps: "", nearbyDistance: "" });
+  const [form, setForm] = useState({ ...initial, gps: "", nearbyDistance: "", city: "" });
   const [errors, setErrors] = useState({});
   const [status, setStatus] = useState(initial?.verification || "submitted");
   const [picker, setPicker] = useState(null);
   const [loadingProfile, setLoadingProfile] = useState(true);
 
   useEffect(() => {
-    if (!hostelId) return;
+    if (!hostelId) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- Stop the profile loader when no hostel is selected.
+      setLoadingProfile(false);
+      return;
+    }
 
     let cancelled = false;
 
@@ -126,9 +130,10 @@ export default function ProfileSection({
           name: profile.name ?? "",
           about: profile.about ?? "",
           gender: profile.gender ?? "boys",
-          ownership: profile.hostel_type === "university" || hostelRole === "campus_hostel" ? "campus" : "private",
+        ownership: profile.hostel_type === "campus" || profile.hostel_type === "university" || hostelRole === "campus_hostel" ? "campus" : "private",
           campusId: profile.campus_id ?? "",
           address: profile.address ?? "",
+          city: profile.city ?? "",
           nearbyDistance: profile.nearby_distance ?? "",
           gps:
             profile.lat != null && profile.lng != null
@@ -278,12 +283,18 @@ const handleSaveProfile = async () => {
       about: form.about?.trim() || "",
       gender: form.gender || "boys",
       address: form.address?.trim() || "",
+      city: form.city?.trim() || "",
       nearby_distance: form.nearbyDistance?.trim() || "",
       owner_name: form.owner?.name?.trim() || "",
       owner_contact: form.owner?.contact?.trim() || "",
       warden_name: form.warden?.name?.trim() || "",
       warden_contact: form.warden?.contact?.trim() || "",
     };
+
+    // Include campus_id for campus hostels so the backend can validate it
+    if (hostelRole === "campus_hostel") {
+      payload.campus_id = form.campusId || null;
+    }
 
     if (form.floors && Number.isInteger(Number(form.floors)) && Number(form.floors) >= 1) {
       payload.floors = Number(form.floors);
@@ -404,11 +415,18 @@ const handleSaveProfile = async () => {
               <textarea id="h-address" rows={3} className={`${input} resize-y`}
                 value={form.address} onChange={(e) => set('address', e.target.value)} />
             </Field>
-            <Field label="Nearby Campus / University Distance" htmlFor="h-distance" error={errors.nearbyDistance}>
-              <input id="h-distance" className={input}
-                placeholder="Example: 0.8 km from UCP Lahore"
-                value={form.nearbyDistance} onChange={(e) => set('nearbyDistance', e.target.value)} />
-            </Field>
+            <div className="flex flex-col gap-6">
+              <Field label="City" htmlFor="h-city" error={errors.city}>
+                <input id="h-city" className={input}
+                  placeholder="e.g. Lahore"
+                  value={form.city} onChange={(e) => set('city', e.target.value)} />
+              </Field>
+              <Field label="Nearby Campus / University Distance" htmlFor="h-distance" error={errors.nearbyDistance}>
+                <input id="h-distance" className={input}
+                  placeholder="Example: 0.8 km from UCP Lahore"
+                  value={form.nearbyDistance} onChange={(e) => set('nearbyDistance', e.target.value)} />
+              </Field>
+            </div>
           </div>
 
           <div className="grid gap-6 lg:grid-cols-[1.5fr_1fr]">
@@ -423,7 +441,7 @@ const handleSaveProfile = async () => {
 
               {hasMapPin ? (
                 <div className="pointer-events-none absolute left-3 top-3 z-10 flex items-center gap-1.5 rounded-lg bg-white/95 px-3 py-1.5 text-xs font-medium shadow-sm">
-                  <MapPin size={12} className="text-[#ff6a00]" />
+                  <MapPin size={12} className="text-orange-500" />
                   <span>{mapLat.toFixed(5)}, {mapLng.toFixed(5)}</span>
                 </div>
               ) : (
@@ -479,7 +497,7 @@ const handleSaveProfile = async () => {
     id="h-floors"
     type="number"
     min="1"
-    max="20"
+    max="200"
     step="1"
     placeholder="e.g., 3"
     className={input}

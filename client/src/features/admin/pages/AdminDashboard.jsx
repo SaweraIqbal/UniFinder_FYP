@@ -39,6 +39,17 @@ import {
 } from "../api/admin.js";
 import { API } from "../../../shared/api/client";
 
+const ADMIN_PAGE_SUBTITLES = {
+  verifications: "Review university registration requests.",
+  profiles: "Manage university profiles.",
+  "campus-approvals": "Review campus registration requests.",
+  programs: "Manage university program listings.",
+  "program-approvals": "Review program submissions for approval.",
+  "hostel-approvals": "Review independent hostel applications.",
+  analytics: "View platform activity and performance.",
+  "activity-log": "Review recent administrative actions.",
+};
+
 function renderScreen(screen, navigate) {
   switch (screen) {
     case "verifications":
@@ -222,6 +233,7 @@ export default function AdminDashboard() {
     { id: "analytics", label: "Analytics", icon: <BarChart2 size={18} /> },
     { id: "activity-log", label: "Activity Log", icon: <History size={18} /> },
   ];
+  const activeNavItem = navItems.find((item) => item.id === activeScreen) || navItems[0];
 
   const handleNavClick = (id) => {
     setActive(id);
@@ -260,8 +272,8 @@ export default function AdminDashboard() {
     sessionStorage.clear();
     setFlash(
       name
-        ? `👋 Thanks ${name}, see you soon!`
-        : "👋 Thanks for visiting — see you soon!",
+        ? `Thanks ${name}, see you soon!`
+        : "Thanks for visiting — see you soon!",
     );
     navigate("/login", { replace: true });
   };
@@ -287,16 +299,16 @@ export default function AdminDashboard() {
         aria-label="Main navigation"
       >
 
-        <div className="px-6 pt-4 pb-3 border-b border-slate-700 flex items-center justify-between">
+        <div className="px-6 pt-4 pb-3 border-b border-slate-700 flex items-center justify-between shrink-0 bg-white">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 overflow-hidden">
+            <div className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 overflow-hidden bg-white">
               <img
                 src={Logo}
                 alt="Uni Finder logo"
                 className="w-full h-full object-contain"
               />
             </div>
-            <span className="text-white font-bold text-xl leading-none">
+            <span className="text-slate-800 font-bold text-xl leading-none">
               Uni<span className="text-orange-500">Finder</span>
             </span>
           </div>
@@ -322,7 +334,7 @@ export default function AdminDashboard() {
                   <button
                     onClick={() => handleNavClick(item.id)}
                     aria-current={isActive ? "page" : undefined}
-                    className={`w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-[13px] font-semibold transition-all duration-200 text-left focus:outline-none ${
+                    className={`w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all duration-200 text-left focus:outline-none ${
                       isActive
                         ? "bg-orange-500 text-white shadow-lg shadow-orange-500/25"
                         : "text-slate-300 hover:bg-slate-800/70 hover:text-white"
@@ -357,7 +369,7 @@ export default function AdminDashboard() {
         <div className="px-3 pb-6 mt-auto">
           <button
             onClick={handleLogout}
-            className="w-full flex items-center justify-center gap-2 bg-orange-500 hover:bg-orange-600 text-white font-semibold text-sm px-4 py-2.5 rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-orange-400 focus:ring-offset-2 focus:ring-offset-slate-900"
+            className="w-full flex items-center justify-center gap-2 bg-orange-500 hover:bg-orange-600 text-white font-semibold text-sm px-4 py-2.5 rounded-xl transition-colors focus:outline-none focus:ring-2 focus:ring-orange-400 focus:ring-offset-2 focus:ring-offset-slate-900"
           >
             <LogOut size={16} />
             Logout
@@ -367,7 +379,7 @@ export default function AdminDashboard() {
 
       <div className="flex-1 flex flex-col min-w-0 w-full lg:ml-64 transition-all duration-300">
 
-        <header className="bg-white border-b border-gray-200 h-16 shrink-0 flex items-center justify-between px-4 sm:px-6 lg:px-8 shadow-sm z-10">
+        <header className="bg-white border-b border-gray-200 h-16 shrink-0 flex items-center justify-between px-4 sm:px-6 z-10">
 
           <button
             onClick={() => setSidebarOpen(true)}
@@ -377,7 +389,16 @@ export default function AdminDashboard() {
             <Menu size={24} />
           </button>
 
-          <div className="ml-auto flex items-center gap-4">
+          <div className="flex-1 min-w-0 px-2 sm:px-4">
+            <h1 className="text-lg sm:text-xl font-semibold text-slate-800 leading-tight truncate">
+              {activeNavItem.label}
+            </h1>
+            <p className="hidden sm:block text-sm text-slate-400 truncate">
+              {ADMIN_PAGE_SUBTITLES[activeNavItem.id]}
+            </p>
+          </div>
+
+          <div className="flex items-center gap-4 shrink-0">
 
             <div className="relative">
               <button
@@ -474,7 +495,7 @@ export default function AdminDashboard() {
                       className="w-full h-full object-cover"
                     />
                   ) : (
-                    <div className="w-full h-full bg-orange-600 flex items-center justify-center text-white text-xs font-bold">
+                    <div className="w-full h-full bg-orange-500 flex items-center justify-center text-white text-xs font-bold">
                       SA
                     </div>
                   )}
@@ -503,7 +524,7 @@ export default function AdminDashboard() {
           </div>
         </header>
 
-        <main className="flex-1 overflow-y-auto bg-gray-50 p-4 sm:p-6 lg:p-8">
+        <main className="flex-1 overflow-y-auto bg-gray-50 p-4 sm:p-6">
           <div
             className={`max-w-[1600px] mx-auto transition-opacity duration-150 ${
               isPending ? "opacity-50" : "opacity-100"

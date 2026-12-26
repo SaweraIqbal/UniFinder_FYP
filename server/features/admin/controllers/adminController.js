@@ -7,6 +7,15 @@ const q = (sql, values = []) =>
     db.query(sql, values, (err, rows) => (err ? reject(err) : resolve(rows)));
   });
 
+const escapeHtml = (value) =>
+  String(value ?? "").replace(/[&<>"']/g, (character) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;",
+  })[character]);
+
 // Fetch user email + name by ID (for email notifications)
 const getUserInfo = async (userId) => {
   const rows = await q("SELECT email, name FROM Student_signup WHERE id = ? LIMIT 1", [userId]).catch(() => []);
@@ -488,7 +497,13 @@ export const adminListCampusRegistrations = async (req, res) => {
          LIMIT ? OFFSET ?`,
         [...values, limit, offset]
       ),
-      q(`SELECT COUNT(*) AS total FROM campus_registrations cr ${clause}`, values),
+      q(
+        `SELECT COUNT(*) AS total
+         FROM campus_registrations cr
+         LEFT JOIN universities u ON u.id = cr.universityId
+         ${clause}`,
+        values
+      ),
       q(
         `SELECT
            SUM(CASE WHEN status = 'pending'              THEN 1 ELSE 0 END) AS pending,
@@ -680,6 +695,8 @@ export const adminUpdateCampusRegistrationStatus = async (req, res) => {
       // Notify campus admin of final approval
       const appInfo = await getUserInfo(reg.registrantUserId);
       if (appInfo.email) {
+        const safeName = escapeHtml(appInfo.name || "Campus Admin");
+        const safeOfficialName = escapeHtml(reg.officialName);
         sendEmail({
           to: appInfo.email,
           subject: `Campus Registration Approved ✅ (${reg.publicId})`,
@@ -689,8 +706,8 @@ export const adminUpdateCampusRegistrationStatus = async (req, res) => {
             `You can now log in and start adding your campus details (history, programs, facilities, photos, hostels).\n\n` +
             `Regards,\nUni Finder Team`,
           html:
-            `<p>Dear ${appInfo.name || "Campus Admin"},</p>` +
-            `<p>Congratulations! Your campus <strong>"${reg.officialName}"</strong> has been fully approved.</p>` +
+            `<p>Dear ${safeName},</p>` +
+            `<p>Congratulations! Your campus <strong>"${safeOfficialName}"</strong> has been fully approved.</p>` +
             `<p>You can now log in and start adding your campus details.</p>` +
             `<p>Regards,<br>Uni Finder Team</p>`,
         }).catch((e) => console.error("Admin approval email failed (non-fatal):", e.message));
@@ -730,6 +747,10 @@ export const adminUpdateCampusRegistrationStatus = async (req, res) => {
       // Notify campus admin
       const rejInfo = await getUserInfo(reg.registrantUserId);
       if (rejInfo.email) {
+        const safeName = escapeHtml(rejInfo.name || "Campus Admin");
+        const safeOfficialName = escapeHtml(reg.officialName);
+        const safeReason = escapeHtml(reason.trim());
+        const safeNote = escapeHtml(note?.trim() || "");
         sendEmail({
           to: rejInfo.email,
           subject: `Campus Registration Rejected ❌ (${reg.publicId})`,
@@ -740,9 +761,9 @@ export const adminUpdateCampusRegistrationStatus = async (req, res) => {
             `Please review the feedback and submit a new application when ready.\n\n` +
             `Regards,\nUni Finder Team`,
           html:
-            `<p>Dear ${rejInfo.name || "Campus Admin"},</p>` +
-            `<p>Your campus registration for <strong>"${reg.officialName}"</strong> was not approved.</p>` +
-            `<p><strong>Reason:</strong> ${reason.trim()}${note ? `<br><strong>Note:</strong> ${note.trim()}` : ""}</p>` +
+            `<p>Dear ${safeName},</p>` +
+            `<p>Your campus registration for <strong>"${safeOfficialName}"</strong> was not approved.</p>` +
+            `<p><strong>Reason:</strong> ${safeReason}${note ? `<br><strong>Note:</strong> ${safeNote}` : ""}</p>` +
             `<p>Regards,<br>Uni Finder Team</p>`,
         }).catch((e) => console.error("Admin rejection email failed (non-fatal):", e.message));
       }
@@ -796,6 +817,9 @@ export const adminUpdateCampusRegistrationStatus = async (req, res) => {
       const resubInfo = await getUserInfo(reg.registrantUserId);
       if (resubInfo.email) {
         const docList = docs.map((d) => `• ${d}`).join("\n");
+        const safeName = escapeHtml(resubInfo.name || "Campus Admin");
+        const safeOfficialName = escapeHtml(reg.officialName);
+        const safeNote = escapeHtml(note?.trim() || "");
         sendEmail({
           to: resubInfo.email,
           subject: `Resubmission Required — Campus Registration (${reg.publicId})`,
@@ -807,11 +831,11 @@ export const adminUpdateCampusRegistrationStatus = async (req, res) => {
             `You can resubmit from your dashboard.\n\n` +
             `Regards,\nUni Finder Team`,
           html:
-            `<p>Dear ${resubInfo.name || "Campus Admin"},</p>` +
-            `<p>The Super Admin has requested that you resubmit your campus registration for <strong>"${reg.officialName}"</strong>.</p>` +
+            `<p>Dear ${safeName},</p>` +
+            `<p>The Super Admin has requested that you resubmit your campus registration for <strong>"${safeOfficialName}"</strong>.</p>` +
             `<p><strong>Please provide the following:</strong></p>` +
-            `<ul>${docs.map((d) => `<li>${d}</li>`).join("")}</ul>` +
-            `${note ? `<p><strong>Additional note:</strong> ${note.trim()}</p>` : ""}` +
+            `<ul>${docs.map((d) => `<li>${escapeHtml(d)}</li>`).join("")}</ul>` +
+            `${note ? `<p><strong>Additional note:</strong> ${safeNote}</p>` : ""}` +
             `<p>Regards,<br>Uni Finder Team</p>`,
         }).catch((e) => console.error("Admin resubmission email failed (non-fatal):", e.message));
       }

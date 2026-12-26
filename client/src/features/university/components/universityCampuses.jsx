@@ -1,6 +1,6 @@
-import { useRef, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ChevronLeft, ChevronRight, Home, MapPin, WifiOff } from "lucide-react";
+import { Home, MapPin, WifiOff } from "lucide-react";
 import { API } from "../../../shared/api/client";
 
 const CAMPUS_DEFAULT_IMAGE =
@@ -99,12 +99,12 @@ function CampusCard({ campus, onViewDetails }) {
   const location = [campus.city, campus.province].filter(Boolean).join(", ");
 
   return (
-    <article className="min-w-[280px] max-w-[280px] bg-white rounded-xl overflow-hidden border border-gray-100 hover:border-gray-200 hover:-translate-y-1 transition-all duration-200 scroll-snap-align-start flex flex-col">
+    <article className="bg-white rounded-xl overflow-hidden border border-gray-100 hover:border-orange-200 hover:shadow-lg hover:-translate-y-1 transition-all duration-200 flex flex-col group">
       <div className="relative h-44 overflow-hidden">
         <img
           src={img}
           alt={campus.name}
-          className="w-full h-full object-cover"
+          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
           loading="lazy"
           onError={(e) => {
             e.currentTarget.src = CAMPUS_DEFAULT_IMAGE;
@@ -116,14 +116,17 @@ function CampusCard({ campus, onViewDetails }) {
       </div>
 
       <div className="p-4 flex flex-col flex-1">
-        <h3 className="font-semibold text-gray-800 text-[15px] mb-1.5">
+        <h3
+          className="font-semibold text-gray-800 text-[15px] mb-1.5 leading-snug line-clamp-2"
+          title={campus.name}
+        >
           {campus.name}
         </h3>
 
         {location && (
-          <div className="flex items-center gap-1.5 text-gray-500 text-sm mb-2">
+          <div className="flex items-center gap-1.5 text-gray-500 text-xs mb-2 min-w-0">
             <MapPin className="w-3.5 h-3.5 flex-shrink-0 text-orange-400" aria-hidden="true" />
-            {location}
+            <span className="truncate">{location}</span>
           </div>
         )}
 
@@ -138,7 +141,7 @@ function CampusCard({ campus, onViewDetails }) {
 
         <button
           onClick={() => onViewDetails(campus.id)}
-          className="mt-auto w-full py-2 border border-orange-500 text-orange-500 text-sm font-medium rounded-lg hover:bg-orange-500 hover:text-white transition-all duration-150 active:scale-95"
+          className="mt-auto w-full py-2 border border-orange-500 text-orange-500 text-sm font-medium rounded-xl hover:bg-orange-500 hover:text-white transition-all duration-150 active:scale-95"
         >
           View Campus Details
         </button>
@@ -149,7 +152,6 @@ function CampusCard({ campus, onViewDetails }) {
 
 export default function UniversityCampuses({ universityId }) {
   const navigate = useNavigate();
-  const trackRef = useRef(null);
 
   const [campuses,  setCampuses]  = useState([]);
   const [fetched,   setFetched]   = useState(false);
@@ -237,11 +239,6 @@ export default function UniversityCampuses({ universityId }) {
     );
   }
 
-  const scroll = (direction) => {
-    if (trackRef.current) {
-      trackRef.current.scrollBy({ left: direction * 294, behavior: "smooth" });
-    }
-  };
 
   const handleViewDetails = (campusId) => {
     navigate(`/campus-detail?id=${campusId}`);
@@ -249,45 +246,26 @@ export default function UniversityCampuses({ universityId }) {
 
   return (
     <section
-      className="py-12 bg-gray-50 overflow-hidden"
+      className="py-12 bg-gray-50"
       aria-label="Explore campuses"
     >
-      <div className="max-w-7xl mx-auto px-6 mb-5 flex justify-between items-end">
-        <div>
-          <h2 className="text-2xl font-bold text-gray-800">
+      <div className="max-w-7xl mx-auto px-6">
+        <div className="mb-6">
+          <h2 className="text-xl font-semibold text-gray-800">
             Explore Our Campuses
           </h2>
+          <p className="text-sm text-gray-500 mt-1">{displayCampuses.length} campus{displayCampuses.length !== 1 ? "es" : ""} available</p>
         </div>
 
-        <div className="flex gap-2">
-          <button
-            onClick={() => scroll(-1)}
-            className="w-9 h-9 rounded-full border border-gray-200 bg-white text-gray-600 flex items-center justify-center hover:bg-gray-50 hover:border-gray-300 transition active:scale-95"
-            aria-label="Scroll left"
-          >
-            <ChevronLeft className="w-4 h-4" />
-          </button>
-          <button
-            onClick={() => scroll(1)}
-            className="w-9 h-9 rounded-full border border-gray-200 bg-white text-gray-600 flex items-center justify-center hover:bg-gray-50 hover:border-gray-300 transition active:scale-95"
-            aria-label="Scroll right"
-          >
-            <ChevronRight className="w-4 h-4" />
-          </button>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+          {displayCampuses.map((campus) => (
+            <CampusCard
+              key={campus.id}
+              campus={campus}
+              onViewDetails={handleViewDetails}
+            />
+          ))}
         </div>
-      </div>
-
-      <div
-        ref={trackRef}
-        className="flex gap-3.5 overflow-x-auto px-6 pb-4 [scroll-snap-type:x_mandatory] [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
-      >
-        {displayCampuses.map((campus) => (
-          <CampusCard
-            key={campus.id}
-            campus={campus}
-            onViewDetails={handleViewDetails}
-          />
-        ))}
       </div>
     </section>
   );

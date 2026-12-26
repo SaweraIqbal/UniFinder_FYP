@@ -21,16 +21,16 @@ function SidebarNav() {
   return (
     <div className="flex flex-col h-full overflow-hidden">
 
-      <div className="px-6 pt-4 pb-3 border-b border-slate-700 flex items-center justify-between shrink-0">
+      <div className="px-6 pt-4 pb-3 border-b border-slate-700 flex items-center justify-between shrink-0 bg-white">
         <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 overflow-hidden">
+          <div className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 overflow-hidden bg-white">
             <img
               src={Logo}
               alt="Uni Finder logo"
               className="w-full h-full object-contain"
             />
           </div>
-          <span className="text-white font-bold text-xl leading-none">
+          <span className="text-slate-800 font-bold text-xl leading-none">
             Uni<span className="text-orange-500">Finder</span>
           </span>
         </div>
@@ -130,7 +130,7 @@ export function Sidebar() {
 }
 
 const PAGE_META = {
-  "overview":          { title: "Dashboard Overview",     subtitle: "Tarogil Main Campus · Campus Admin" },
+  "overview":          { title: "Dashboard Overview",     subtitle: "Campus Admin" },
   "campus-profile":    { title: "Campus Profile",          subtitle: "HEC-sourced university data is read-only. Edit campus details below." },
   "program-offerings": { title: "Program Offerings",       subtitle: "Programs this campus actually teaches, with full student-facing details." },
   "program-requests":  { title: "Program Requests",        subtitle: "Request a program not in the university's approved list." },
@@ -154,7 +154,7 @@ export function Header({ rightContent }) {
 
   const meta = PAGE_META[currentPage] || { title: "Dashboard", subtitle: "" };
   const subtitle = currentPage === "overview"
-    ? `${campus?.name || "Tarogil Main Campus"} · Campus Admin`
+    ? campus?.name ? `${campus.name} · Campus Admin` : "Campus Admin"
     : meta.subtitle;
 
   return (
@@ -171,7 +171,7 @@ export function Header({ rightContent }) {
 
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-3 flex-wrap">
-          <h1 className="text-2xl font-semibold text-slate-800 leading-tight truncate">
+          <h1 className="text-xl font-semibold text-slate-800 leading-tight truncate">
             {meta.title}
           </h1>
           {isDirty && (

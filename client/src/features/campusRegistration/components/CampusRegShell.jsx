@@ -7,7 +7,12 @@ export default function CampusRegShell({ children, panelLabel = "Campus Panel", 
   const navigate = useNavigate();
   const { logout: authLogout } = useAuth();
 
-  const user     = JSON.parse(sessionStorage.getItem("user") || "{}");
+  let user = {};
+  try {
+    user = JSON.parse(sessionStorage.getItem("user") || "{}");
+  } catch {
+    user = {};
+  }
   const email    = user.email      || "";
   const assigned = user.assigned_id || "";
 

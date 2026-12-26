@@ -277,15 +277,18 @@ export default function CampusRegisterPage() {
   const [dupError,   setDupError]   = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [selectedUniName, setSelectedUniName] = useState(registration?.universityName || "");
 
   const fieldRefs = useRef({});
   const reg       = (name) => (el) => { if (el) fieldRefs.current[name] = el; };
 
   useEffect(() => {
     if (isResubmission && registration) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- Load saved registration values into the form.
       setForm(buildForm(registration));
+      setSelectedUniName(registration.universityName || "");
     }
-  }, [isResubmission]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [isResubmission, registration]);
 
   const set = (field) => (val) => {
     setForm((f) => ({ ...f, [field]: val }));
@@ -303,8 +306,6 @@ export default function CampusRegisterPage() {
   const preview = isValidPhone(form.phone) ? phonePreview(form.phone) : null;
 
   // We store the name separately once chosen so it survives dropdown close
-  const [selectedUniName, setSelectedUniName] = useState(registration?.universityName || "");
-
   const handleSubmit = async (e) => {
     e.preventDefault();
     const errs = validate(form);

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+﻿import { useRef, useState } from 'react';
 import { toast } from 'react-toastify';
 import { API } from "../../../shared/api/client";
 
@@ -58,9 +58,9 @@ export const INITIAL_LISTING = {
 };
 
 const input =
-  'w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm placeholder:text-slate-400 focus:border-[#ff6a00] focus:outline-none focus:ring-2 focus:ring-orange-200 disabled:bg-slate-50 disabled:text-slate-400';
+  'w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm placeholder:text-slate-400 focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-200 disabled:bg-slate-50 disabled:text-slate-400';
 const box = 'rounded-2xl border border-slate-200 bg-white';
-const primaryBtn = 'rounded-xl bg-[#ff6a00] px-5 py-3 text-sm font-semibold text-white hover:bg-[#e65f00]';
+const primaryBtn = 'rounded-xl bg-orange-500 px-5 py-3 text-sm font-semibold text-white hover:bg-orange-600';
 const removeBtn = 'rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-700 hover:bg-red-100';
 
 function Label({ htmlFor, children }) {
@@ -84,7 +84,7 @@ function Toggle({ checked, onChange, title, subtitle }) {
         aria-checked={checked}
         aria-label={title}
         onClick={() => onChange(!checked)}
-        className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${checked ? 'bg-[#ff6a00]' : 'bg-slate-300'}`}
+        className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${checked ? 'bg-orange-500' : 'bg-slate-300'}`}
       >
         <span
           className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all ${checked ? 'left-6' : 'left-1'}`}
@@ -106,7 +106,7 @@ function Segmented({ value, options, onChange, label, disabled }) {
           disabled={disabled}
           onClick={() => onChange(o.value)}
           className={`flex-1 rounded-lg px-4 py-2.5 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-60 ${
-            value === o.value ? 'bg-white text-[#ff6a00] shadow-sm' : 'text-slate-500 hover:text-slate-700'
+            value === o.value ? 'bg-white text-orange-500 shadow-sm' : 'text-slate-500 hover:text-slate-700'
           }`}
         >
           {o.label}
@@ -165,7 +165,7 @@ export function SecurityFees({ value, onChange }) {
           <div className={`${box} flex flex-wrap gap-x-6 gap-y-2 px-4 py-3.5`}>
             {SECURITY_TYPES.map((t) => (
               <label key={t.id} className="flex cursor-pointer items-center gap-2 text-sm">
-                <input type="checkbox" className="h-4 w-4 accent-[#ff6a00]" checked={value.types.includes(t.id)}
+                <input type="checkbox" className="h-4 w-4 accent-orange-500" checked={value.types.includes(t.id)}
                   onChange={() => toggleType(t.id)} />
                 {t.label}
               </label>
@@ -208,7 +208,7 @@ export function ServiceSection({ value, onChange }) {
         <div>
           <Label htmlFor="svc-247">Quick Timing</Label>
           <label className={`${box} flex cursor-pointer items-center gap-3 px-4 py-3.5 text-sm ${off ? 'opacity-60' : ''}`}>
-            <input id="svc-247" type="checkbox" className="h-4 w-4 accent-[#ff6a00]" disabled={off}
+            <input id="svc-247" type="checkbox" className="h-4 w-4 accent-orange-500" disabled={off}
               checked={value.is247} onChange={(e) => set('is247', e.target.checked)} />
             24/7 service
           </label>
@@ -303,7 +303,9 @@ const pickPhoto = async (file) => {
         <div className="mt-4 flex flex-wrap gap-3">
           {modes.map((m) => (
             <button key={m.id} type="button" disabled={off} aria-pressed={value.menuMode === m.id}
-              onClick={() => (m.id === 'photo' ? (set('menuMode', 'photo'), photoRef.current?.click()) : set('menuMode', m.id))}
+              onClick={() => (m.id === 'photo'
+                ? (value.menuPhoto && set('menuMode', 'photo'), photoRef.current?.click())
+                : set('menuMode', m.id))}
               className={`rounded-xl border px-4 py-2.5 text-sm font-medium ${
                 value.menuMode === m.id ? 'border-orange-200 bg-orange-50 text-orange-700' : 'border-slate-200 text-slate-600 hover:bg-slate-50'
               }`}>
@@ -316,10 +318,6 @@ const pickPhoto = async (file) => {
 
 {value.menuMode === "photo" && (
   <div className="mt-4 space-y-3">
-
-    <p className="break-all text-xs text-red-500">
-      Image URL: {value.menuPhoto || "EMPTY"}
-    </p>
 
     {value.menuPhoto ? (
       <>

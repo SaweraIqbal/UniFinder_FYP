@@ -288,7 +288,6 @@ const columnMigrations = [
   ["universities", "partner_countries", "VARCHAR(50)"],
   ["universities", "total_campuses", "VARCHAR(50)"],
   ["universities", "domain", "VARCHAR(100)"],
-  ["universities", "hec_rank", "VARCHAR(20)"],
   ["universities", "campuses", "TEXT"],
   ["universities", "oric_domain", "VARCHAR(150)"],
   ["universities", "focal_person_name", "VARCHAR(150)"],
@@ -579,8 +578,8 @@ const ensureCampusTables = async (db) => {
        campus_id    VARCHAR(255)  NOT NULL,
        name         VARCHAR(255)  NOT NULL,
        vendor_name  VARCHAR(255)  NULL,
-       hostel_type  VARCHAR(30)   NOT NULL DEFAULT 'Campus Hostel',
-       gender       VARCHAR(20)   NOT NULL DEFAULT 'Boys',
+       hostel_type  VARCHAR(30)   NOT NULL DEFAULT 'campus',
+       gender       VARCHAR(20)   NOT NULL DEFAULT 'boys',
        rooms        INT           NULL,
        rent_min     VARCHAR(50)   NULL,
        walk_dist    VARCHAR(50)   NULL,
@@ -696,7 +695,7 @@ const ensureCampusTables = async (db) => {
   // These are already in the CREATE TABLE above, so this only runs on existing installs
   const cpCols = [
     ["details", "JSON NULL"],
-    ["status", "VARCHAR(20) NOT NULL DEFAULT "],
+    ["status", "VARCHAR(20) NOT NULL DEFAULT 'draft'"],
     ["shifts", "VARCHAR(100) NULL"],
   ];
   for (const [col, def] of cpCols) {

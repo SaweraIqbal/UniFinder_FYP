@@ -22,10 +22,18 @@ import {
   deletePhoto,
   addDocument,
   getDocuments,
+  downloadDocument,
   deleteDocument,
 } from "./controllers/hostelModuleController.js";
 
 const router = express.Router();
+
+router.get(
+  "/:id/documents/:documentId/download",
+  verifyToken,
+  authorizeRoles("hostel", "campus_hostel", "admin"),
+  downloadDocument
+);
 
 router.use(verifyToken, authorizeRoles("hostel", "campus_hostel"));
 

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Search } from "lucide-react";
 import { useUniversityAdmin } from "./UniversityAdminContext";
 import { EmptyState, PageHeader, formatDate } from "./ui";
+import DatePicker from "../../profile/components/DatePicker";
 
 const ACTION_CONFIG = {
   profile_updated:             { dot: "bg-blue-500",   text: "text-blue-700",  bg: "bg-blue-50",  label: "Profile Updated" },
@@ -22,7 +23,7 @@ export default function ActivityLogSection() {
 
   const filtered = (Array.isArray(activityLog) ? activityLog : []).filter((entry) => {
     const matchSearch = !search ||
-      entry.description.toLowerCase().includes(search.toLowerCase()) ||
+      (entry.description || "").toLowerCase().includes(search.toLowerCase()) ||
       (entry.actor_name || "").toLowerCase().includes(search.toLowerCase());
     const matchAction = actionFilter === "all" || entry.action === actionFilter;
     const matchFrom = !dateFrom || new Date(entry.created_at) >= new Date(dateFrom);
@@ -52,24 +53,24 @@ export default function ActivityLogSection() {
           <select
             value={actionFilter}
             onChange={(e) => setActionFilter(e.target.value)}
-            className="px-3 py-2 rounded-xl border border-slate-200 text-sm text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-orange-300"
+            className="px-3 py-2 rounded-xl border border-slate-200 text-sm text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-orange-300 cursor-pointer"
           >
             <option value="all">All Actions</option>
             {Object.entries(ACTION_CONFIG).map(([key, cfg]) => (
               <option key={key} value={key}>{cfg.label}</option>
             ))}
           </select>
-          <input
-            type="date" value={dateFrom}
-            onChange={(e) => setDateFrom(e.target.value)}
-            className="px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-orange-300"
-            title="From date"
+          <DatePicker
+            value={dateFrom}
+            onChange={(v) => setDateFrom(v)}
+            placeholder="From date"
+            className="col-span-1"
           />
-          <input
-            type="date" value={dateTo}
-            onChange={(e) => setDateTo(e.target.value)}
-            className="px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-orange-300"
-            title="To date"
+          <DatePicker
+            value={dateTo}
+            onChange={(v) => setDateTo(v)}
+            placeholder="To date"
+            className="col-span-1"
           />
         </div>
         <p className="text-xs text-slate-400 mt-3">

@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from "react";
-import { useNavigate, useLocation } from "react-router-dom";
-import { LogOut, UserRound } from "lucide-react";
+import { useNavigate, useLocation, Link } from "react-router-dom";
+import { ChevronDown, LogOut, UserRound } from "lucide-react";
 import { useAuth } from "../../features/auth/AuthContext";
 import { setFlash } from "../utils/flash";
 import logo from "../../assets/Logo.png";
@@ -16,6 +16,17 @@ export default function Navbar() {
   const signupRef = useRef(null);
 
   const isLandingPage = location.pathname === "/";
+  const dashboardPaths = {
+    university: "/university/dashboard",
+    campus: "/campus/dashboard",
+    hostel: "/hostel/dashboard",
+    campus_hostel: "/hostel/dashboard",
+    admin: "/admin/dashboard",
+  };
+  const profilePath = user?.role === "student"
+    ? "/profile"
+    : dashboardPaths[user?.role] || "/profile";
+  const profileLabel = user?.role === "student" ? "My Profile" : "Dashboard";
 
   useEffect(() => {
     setMobileMenuOpen(false);
@@ -34,14 +45,14 @@ export default function Navbar() {
 
   const navLinks = [
     { name: "Universities", href: "/#universities" },
-    { name: "Hostels", href: "/#hostels" },
+    { name: "Hostels", href: "/hostels" },
     { name: "Features", href: "/#features" },
     { name: "How It Works", href: "/#how-it-works" },
     { name: "How To Compare", href: "/#compare" },
   ];
 
   return (
-    <header className="bg-white shadow-sm sticky top-0 z-50">
+    <header className="sticky top-0 z-50 border-b border-slate-200/70 bg-white/75 shadow-sm backdrop-blur-md">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex justify-between items-center gap-3 min-w-0">
 
         <div
@@ -53,22 +64,31 @@ export default function Navbar() {
             className="h-8 w-8 sm:h-9 sm:w-9 object-contain flex-shrink-0"
           />
           <h1 className="text-lg sm:text-xl font-extrabold tracking-tight leading-none">
-            <span className="text-slate-800">Uni </span>
-            <span className="text-orange-500">Finder</span>
+            <span className="text-slate-800">Uni</span><span className="text-orange-500">Finder</span>
           </h1>
         </div>
 
         {isLandingPage && (
           <nav className="hidden lg:flex items-center gap-6 xl:gap-8">
-            {navLinks.map((link) => (
-              <a
-                key={link.name}
-                href={link.href}
-                className="text-sm text-gray-600 hover:text-orange-500 transition-colors duration-300 whitespace-nowrap"
-              >
-                {link.name}
-              </a>
-            ))}
+            {navLinks.map((link) =>
+              link.href.startsWith("/#") ? (
+                <a
+                  key={link.name}
+                  href={link.href}
+                  className="text-sm text-gray-600 hover:text-orange-500 transition-colors duration-300 whitespace-nowrap"
+                >
+                  {link.name}
+                </a>
+              ) : (
+                <Link
+                  key={link.name}
+                  to={link.href}
+                  className="text-sm text-gray-600 hover:text-orange-500 transition-colors duration-300 whitespace-nowrap"
+                >
+                  {link.name}
+                </Link>
+              )
+            )}
           </nav>
         )}
 
@@ -100,13 +120,13 @@ export default function Navbar() {
                   <div className="absolute right-0 mt-2 w-44 bg-white border border-gray-100 rounded-xl shadow-lg z-50 overflow-hidden">
                     <button
                       onClick={() => {
-                        navigate("/profile");
+                        navigate(profilePath);
                         setDropdownOpen(false);
                       }}
                       className="flex items-center gap-3 w-full px-4 py-3 hover:bg-orange-50 hover:text-orange-500 transition text-left text-sm"
                     >
                       <UserRound size={16} aria-hidden="true" />
-                      <span>My Profile</span>
+                      <span>{profileLabel}</span>
                     </button>
                     <hr className="border-gray-100" />
                     <button
@@ -135,23 +155,20 @@ export default function Navbar() {
             <div className="hidden sm:flex items-center gap-2 sm:gap-3">
               <button
                 onClick={() => navigate("/login")}
-                className="px-3 sm:px-4 py-2 border border-orange-500 text-orange-500 text-sm rounded-lg hover:bg-orange-50 transition"
+                className="px-4 py-2 border border-orange-500 text-orange-500 text-sm font-medium rounded-xl hover:bg-orange-50 active:scale-95 transition-all duration-150"
               >
                 Log In
               </button>
               <div className="relative" ref={signupRef}>
                 <button
                   onClick={() => setSignupOpen((prev) => !prev)}
-                  className="px-3 sm:px-4 py-2 bg-orange-500 text-white text-sm rounded-lg hover:bg-orange-600 transition flex items-center gap-1.5"
+                  className="px-4 py-2 bg-orange-500 text-white text-sm font-semibold rounded-xl hover:bg-orange-600 active:scale-95 transition-all duration-150 flex items-center gap-1.5"
                 >
                   Sign Up
-                  <span
-                    className={`text-xs transition-transform duration-200 ${
-                      signupOpen ? "rotate-180" : ""
-                    }`}
-                  >
-                    ▾
-                  </span>
+                  <ChevronDown
+                    size={14}
+                    className={`transition-transform duration-200 ${signupOpen ? "rotate-180" : ""}`}
+                  />
                 </button>
 
                 {signupOpen && (
@@ -203,22 +220,33 @@ export default function Navbar() {
       {mobileMenuOpen && (
         <div className="lg:hidden border-t border-gray-100 bg-white px-4 py-4 space-y-1 shadow-md">
 
-          {isLandingPage && navLinks.map((link) => (
-            <a
-              key={link.name}
-              href={link.href}
-              onClick={() => setMobileMenuOpen(false)}
-              className="block py-2.5 px-3 text-sm text-gray-700 hover:text-orange-500 hover:bg-orange-50 rounded-lg transition"
-            >
-              {link.name}
-            </a>
-          ))}
+          {isLandingPage && navLinks.map((link) =>
+            link.href.startsWith("/#") ? (
+              <a
+                key={link.name}
+                href={link.href}
+                onClick={() => setMobileMenuOpen(false)}
+                className="block py-2.5 px-3 text-sm text-gray-700 hover:text-orange-500 hover:bg-orange-50 rounded-lg transition"
+              >
+                {link.name}
+              </a>
+            ) : (
+              <Link
+                key={link.name}
+                to={link.href}
+                onClick={() => setMobileMenuOpen(false)}
+                className="block py-2.5 px-3 text-sm text-gray-700 hover:text-orange-500 hover:bg-orange-50 rounded-lg transition"
+              >
+                {link.name}
+              </Link>
+            )
+          )}
 
           {!user && (
             <div className="pt-3 border-t border-gray-100 space-y-2 sm:hidden">
               <button
                 onClick={() => { navigate("/login"); setMobileMenuOpen(false); }}
-                className="w-full py-2.5 border border-orange-500 text-orange-500 text-sm rounded-lg hover:bg-orange-50 transition"
+                className="w-full py-2.5 border border-orange-500 text-orange-500 text-sm font-medium rounded-xl hover:bg-orange-50 active:scale-95 transition-all"
               >
                 Log In
               </button>

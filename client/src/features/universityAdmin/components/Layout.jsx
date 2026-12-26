@@ -2,7 +2,6 @@ import {
   BarChart3,
   Bell,
   BookOpen,
-  Building2,
   Clock,
   FileText,
   GraduationCap,
@@ -23,7 +22,6 @@ const NAV_ITEMS = [
   { page: "profile", label: "University Profile", Icon: GraduationCap },
   { page: "campuses", label: "Campus Approvals", Icon: MapPin, badgeKey: "campus" },
   { page: "gallery", label: "Gallery", Icon: Images },
-  { page: "hostels", label: "Hostels", Icon: Building2 },
   { page: "programs", label: "Programs", Icon: BookOpen },
   { page: "program-requests", label: "Program Requests", Icon: FileText, badgeKey: "programRequest" },
   { page: "activity", label: "Activity Log", Icon: BarChart3 },
@@ -37,7 +35,6 @@ function SidebarNav() {
     currentPage,
     navigateTo,
     campusRequests,
-    programRequests,
     stats,
     adminName,
     adminInitials,
@@ -57,16 +54,16 @@ function SidebarNav() {
   return (
     <div className="flex flex-col h-full overflow-hidden">
 
-      <div className="px-6 pt-4 pb-3 border-b border-slate-700 flex items-center justify-between">
+      <div className="px-6 pt-4 pb-3 border-b border-slate-700 flex items-center justify-between bg-white shrink-0">
         <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 overflow-hidden">
+          <div className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 overflow-hidden bg-white">
             <img
               src={logo}
               alt="Uni Finder logo"
               className="w-full h-full object-contain"
             />
           </div>
-          <span className="text-white font-bold text-xl leading-none">
+          <span className="text-slate-800 font-bold text-xl leading-none">
             Uni<span className="text-orange-500">Finder</span>
           </span>
         </div>
@@ -116,7 +113,7 @@ function SidebarNav() {
 
       <div className="px-5 py-4 border-t border-white/10">
         <div className="flex items-center gap-3 mb-3">
-          <div className="w-8 h-8 rounded-full bg-slate-700 flex items-center justify-center text-slate-300 text-xs font-bold">
+          <div className="w-8 h-8 rounded-full bg-orange-500 flex items-center justify-center text-white text-xs font-bold">
             {adminInitials}
           </div>
           <div className="flex-1 min-w-0">
@@ -147,7 +144,7 @@ export function Sidebar() {
   return (
     <>
 
-      <aside className="hidden lg:flex w-60 xl:w-64 shrink-0 bg-slate-900 flex-col h-full overflow-hidden">
+      <aside className="hidden lg:flex w-64 shrink-0 bg-slate-900 flex-col h-full overflow-hidden">
         <SidebarNav />
       </aside>
 
@@ -228,13 +225,13 @@ export function Header() {
 
   const recentNotifications = [
     ...pendingCampus.slice(0, 2).map((r) => ({
-      id: r.id,
+      id: `campus-${r.id}`,
       label: `Campus: ${r.name}`,
       sub: "Pending your review",
       page: "campuses",
     })),
     ...pendingProgram.slice(0, 1).map((r) => ({
-      id: r.id,
+      id: `program-${r.id}`,
       label: `Program: ${r.programName}`,
       sub: "Pending your review",
       page: "program-requests",
@@ -242,7 +239,7 @@ export function Header() {
   ].slice(0, 3);
 
   return (
-    <header className="bg-white border-b border-slate-100 px-4 sm:px-6 py-3 flex items-center gap-3 shrink-0 z-10 overflow-visible">
+    <header className="bg-white border-b border-gray-200 px-4 sm:px-6 py-3 flex items-center gap-3 shrink-0 z-10 overflow-visible">
       <button
         type="button"
         className="lg:hidden text-slate-500 hover:text-slate-800 shrink-0"
@@ -367,7 +364,7 @@ export function Footer() {
   });
 
   return (
-    <footer className="bg-white border-t border-slate-100 px-6 py-2 shrink-0">
+    <footer className="bg-white border-t border-gray-200 px-6 py-2 shrink-0">
       <div className="flex items-center gap-2">
         <span className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0" />
         <p className="text-xs text-slate-400">

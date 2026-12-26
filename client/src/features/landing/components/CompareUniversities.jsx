@@ -1,9 +1,6 @@
 import { Layers } from "lucide-react";
-import { useNavigate } from "react-router-dom";
 
 export default function CompareUniversities() {
-  const navigate = useNavigate();
-
   return (
     <section
       id="compare"

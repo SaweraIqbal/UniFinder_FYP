@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { semesterFee, minMarks, entryTests, programFilterValues } from "./programFilters.js";
+import { semesterFee, minMarks, entryTests, programFilterValues } from "../../../../server/shared/utils/programFilters.js";
 
 test("fee: import format (semester_fee)", () => {
   assert.equal(semesterFee({ semester_fee: 199700 }), 199700);

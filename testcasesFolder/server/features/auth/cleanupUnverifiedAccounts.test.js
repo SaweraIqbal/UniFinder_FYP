@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { cleanupUnverifiedAccounts } from "./cleanupUnverifiedAccounts.js";
+import { cleanupUnverifiedAccounts } from "../../../../server/features/auth/cleanupUnverifiedAccounts.js";
 
 test("removes expired unverified signups in bounded batches and clears expired/orphan tokens", async () => {
   const affectedRows = [500, 2, 0];

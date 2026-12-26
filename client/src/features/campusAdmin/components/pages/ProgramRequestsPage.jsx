@@ -48,6 +48,7 @@ export default function ProgramRequestsPage() {
 
   const handleSubmit = async () => {
     if (!form.name.trim()) { toast.error("Program name is required"); return; }
+    if (!form.justification.trim()) { toast.error("Justification is required"); return; }
     if (!campusId) { toast.error("Campus not loaded"); return; }
     setSubmitting(true);
     try {

@@ -18,14 +18,15 @@ function formatRent(value) {
 function toCard(hostel) {
   const minRent = formatRent(hostel.rent_min);
   const maxRent = formatRent(hostel.rent_max);
+  const isCampus = hostel.hostel_type === "campus" || hostel.hostel_type === "university";
 
   return {
     id: hostel.id,
     name: hostel.name,
-    isCampus: hostel.hostel_type === "university",
+    isCampus,
     typeLabel:
       hostel.type_label ||
-      (hostel.hostel_type === "university" ? "Campus Hostel" : "Private Hostel"),
+      (isCampus ? "Campus Hostel" : "Private Hostel"),
     Location: hostel.location || "",
     nearby: hostel.nearby_distance || "",
     minFee: minRent,
@@ -179,7 +180,7 @@ export default function Hostels() {
         setError("");
 
         const response = await fetch(`${API}/api/hostels/public`);
-        const data = await response.json();
+        const data = await response.json().catch(() => ({}));
 
         if (!response.ok) {
           throw new Error(data.message || "Could not load hostels.");
@@ -279,8 +280,15 @@ export default function Hostels() {
 
             <style>{`
               .hostel-marquee {
-                animation: hostel-scroll 35s linear infinite;
+                animation: hostel-scroll 140s linear infinite;
                 will-change: transform;
+              }
+
+              /* Pause the slider while the cursor is over it —
+                 it resumes at the same slow pace when the cursor leaves. */
+              .hostel-marquee:hover,
+              .hostel-marquee:focus-within {
+                animation-play-state: paused;
               }
 
               @keyframes hostel-scroll {
@@ -289,7 +297,7 @@ export default function Hostels() {
               }
 
               @media (prefers-reduced-motion: reduce) {
-                .hostel-marquee { animation-duration: 90s; }
+                .hostel-marquee { animation-duration: 300s; }
               }
             `}</style>
 

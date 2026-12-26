@@ -166,9 +166,11 @@ export default function ProgramRequestsSection() {
         setTotal(data.total || 0);
         setPages(data.pages || 1);
       }
-    } catch {}
+    } catch {
+      addToast("Could not load program requests.", "error");
+    }
     finally { setLoading(false); }
-  }, [activeTab, page]);
+  }, [activeTab, page, addToast]);
 
   useEffect(() => { loadRequests(); }, [loadRequests]);
 

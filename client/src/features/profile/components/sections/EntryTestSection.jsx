@@ -96,7 +96,7 @@ function TestForm({ draft, onChange, errors, targetLevel }) {
         <TinyInput
           type="number"
           step="0.01"
-          value={draft.score || ""}
+          value={draft.score ?? ""}
           error={errors?.score}
           onChange={(e) => onChange({ score: e.target.value })}
           placeholder="e.g. 1200"
@@ -109,7 +109,7 @@ function TestForm({ draft, onChange, errors, targetLevel }) {
           step="0.1"
           min="0"
           max="100"
-          value={draft.percentile || ""}
+          value={draft.percentile ?? ""}
           onChange={(e) => onChange({ percentile: e.target.value })}
           placeholder="e.g. 85.5"
         />
@@ -165,7 +165,7 @@ function TestCard({ record, onEdit, onDelete }) {
         </div>
         <p className="text-xs text-slate-500 mt-0.5">
           Score: {record.score ?? "—"}
-          {record.percentile ? ` · ${record.percentile}%ile` : ""}
+          {record.percentile != null ? ` · ${record.percentile}%ile` : ""}
           {record.test_date  ? ` · ${new Date(record.test_date).toLocaleDateString("en-PK")}` : ""}
           {record.expiry_date ? ` · Expires ${new Date(record.expiry_date).toLocaleDateString("en-PK")}` : ""}
         </p>

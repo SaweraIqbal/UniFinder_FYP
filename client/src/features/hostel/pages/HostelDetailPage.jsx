@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+﻿import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
   ArrowLeft,
@@ -61,7 +61,7 @@ function Section({ icon: Icon, title, children }) {
   return (
     <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
       <h2 className="flex items-center gap-2 text-lg font-bold text-slate-900">
-        {Icon && <Icon size={18} className="text-[#ff6a00]" />}
+        {Icon && <Icon size={18} className="text-orange-500" />}
         {title}
       </h2>
       <div className="mt-4">{children}</div>
@@ -151,8 +151,8 @@ function MenuList({ menu }) {
 function InfoRow({ icon: Icon, label, value, href }) {
   if (!value) return null;
   const content = (
-    <div className="flex items-start gap-3 rounded-xl border border-slate-100 px-4 py-3">
-      <Icon size={16} className="mt-0.5 shrink-0 text-[#ff6a00]" />
+    <div className="flex items-start gap-3 rounded-xl border border-slate-100 px-4 py-3 group-hover:border-orange-200">
+      <Icon size={16} className="mt-0.5 shrink-0 text-orange-500" />
       <div className="min-w-0">
         <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
           {label}
@@ -162,7 +162,7 @@ function InfoRow({ icon: Icon, label, value, href }) {
     </div>
   );
   return href ? (
-    <a href={href} className="block hover:border-orange-200">
+    <a href={href} className="group block">
       {content}
     </a>
   ) : (
@@ -228,7 +228,7 @@ export default function HostelDetailPage() {
         </p>
         <Link
           to="/"
-          className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[#ff6a00] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#e65f00]"
+          className="mt-6 inline-flex items-center gap-2 rounded-xl bg-orange-500 px-5 py-2.5 text-sm font-semibold text-white hover:bg-orange-600"
         >
           <ArrowLeft size={16} /> Back to hostels
         </Link>
@@ -237,10 +237,10 @@ export default function HostelDetailPage() {
   }
 
   const genderLabel = GENDER_LABEL[String(hostel.gender || "").toLowerCase()];
-  const hasCoords =
-    Number.isFinite(Number(hostel.lat)) && Number.isFinite(Number(hostel.lng));
-  const hasCampusCoords =
-    Number.isFinite(Number(hostel.campusLat)) && Number.isFinite(Number(hostel.campusLng));
+  const hasCoordinate = (value) =>
+    value !== null && value !== undefined && String(value).trim() !== "" && Number.isFinite(Number(value));
+  const hasCoords = hasCoordinate(hostel.lat) && hasCoordinate(hostel.lng);
+  const hasCampusCoords = hasCoordinate(hostel.campusLat) && hasCoordinate(hostel.campusLng);
   const mapsLink = hasCoords
     ? `https://www.google.com/maps?q=${hostel.lat},${hostel.lng}`
     : null;
@@ -270,7 +270,7 @@ export default function HostelDetailPage() {
       <div className="mx-auto max-w-6xl px-5 pt-6">
         <Link
           to="/"
-          className="inline-flex items-center gap-2 text-sm font-semibold text-slate-600 hover:text-[#ff6a00]"
+          className="inline-flex items-center gap-2 text-sm font-semibold text-slate-600 hover:text-orange-500"
         >
           <ArrowLeft size={16} /> Back to hostels
         </Link>
@@ -295,7 +295,7 @@ export default function HostelDetailPage() {
                 {hostel.name}
               </h1>
               <p className="mt-2 flex items-start gap-2 text-sm text-slate-600">
-                <MapPin size={16} className="mt-0.5 shrink-0 text-[#ff6a00]" />
+                <MapPin size={16} className="mt-0.5 shrink-0 text-orange-500" />
                 <span>
                   {hostel.address || hostel.campusName || "Address not provided"}
                   {hostel.campusName && (
@@ -336,7 +336,7 @@ export default function HostelDetailPage() {
                   key={label}
                   className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
                 >
-                  <Icon size={16} className="text-[#ff6a00]" />
+                  <Icon size={16} className="text-orange-500" />
                   <p className="mt-3 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
                     {label}
                   </p>
@@ -388,7 +388,7 @@ export default function HostelDetailPage() {
                           <td className="px-4 py-3 text-slate-600">
                             {room.availableBeds ?? room.available ?? "—"}
                           </td>
-                          <td className="px-4 py-3 font-semibold text-[#ff6a00]">
+                          <td className="px-4 py-3 font-semibold text-orange-500">
                             {money(room.monthlyRent ?? room.rent) || "On request"}
                           </td>
                         </tr>
@@ -472,7 +472,7 @@ export default function HostelDetailPage() {
                     href={fileUrl(hostel.mess.menuPhoto)}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-[#ff6a00] hover:underline"
+                    className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-orange-500 hover:underline"
                   >
                     <ExternalLink size={14} /> View mess menu photo
                   </a>
@@ -533,7 +533,7 @@ export default function HostelDetailPage() {
                     >
                       <CheckCircle2
                         size={14}
-                        className="mt-0.5 shrink-0 text-[#ff6a00]"
+                        className="mt-0.5 shrink-0 text-orange-500"
                       />
                       {rule}
                     </li>
@@ -560,7 +560,7 @@ export default function HostelDetailPage() {
                     aria-label={`Open directions from ${hostel.name} to ${hostel.campusName || "campus"}`}
                   >
                     <span className="inline-flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-1.5 text-[11px] font-semibold text-slate-700 shadow-md backdrop-blur-sm">
-                      <Navigation size={12} className="text-[#ff6a00]" />
+                      <Navigation size={12} className="text-orange-500" />
                       {hostel.campusName ? `Directions to ${hostel.campusName}` : "Get directions"}
                     </span>
                   </a>
@@ -570,18 +570,18 @@ export default function HostelDetailPage() {
                 <div className="text-sm text-slate-600">
                   {hostel.floors && (
                     <p className="flex items-center gap-1.5">
-                      <Building2 size={14} className="text-[#ff6a00]" />
+                      <Building2 size={14} className="text-orange-500" />
                       {hostel.floors} {Number(hostel.floors) === 1 ? "floor" : "floors"}
                     </p>
                   )}
                   {hostel.checkIn && (
                     <p className="mt-1 flex items-center gap-1.5">
-                      <Clock size={14} className="text-[#ff6a00]" /> Check-in: {hostel.checkIn}
+                      <Clock size={14} className="text-orange-500" /> Check-in: {hostel.checkIn}
                     </p>
                   )}
                   {hostel.checkOut && (
                     <p className="mt-1 flex items-center gap-1.5">
-                      <Clock size={14} className="text-[#ff6a00]" /> Check-out: {hostel.checkOut}
+                      <Clock size={14} className="text-orange-500" /> Check-out: {hostel.checkOut}
                     </p>
                   )}
                 </div>
@@ -590,7 +590,7 @@ export default function HostelDetailPage() {
                     href={directionsLink}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-2 rounded-xl border-2 border-[#ff6a00] px-4 py-2 text-sm font-semibold text-[#ff6a00] hover:bg-[#ff6a00] hover:text-white"
+                    className="inline-flex items-center gap-2 rounded-xl border-2 border-orange-500 px-4 py-2 text-sm font-semibold text-orange-500 hover:bg-orange-500 hover:text-white"
                   >
                     <Navigation size={15} />
                     {hasCampusCoords ? "Directions to campus" : "Open in Google Maps"}
@@ -605,7 +605,7 @@ export default function HostelDetailPage() {
               <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
                 Monthly rent
               </p>
-              <p className="mt-1 text-3xl font-extrabold text-[#ff6a00]">
+              <p className="mt-1 text-3xl font-extrabold text-orange-500">
                 {rentRange(hostel)}
                 {money(hostel.rentMin) && (
                   <span className="text-xs font-normal text-slate-400">/month</span>
@@ -625,7 +625,7 @@ export default function HostelDetailPage() {
                 {mainContact ? (
                   <a
                     href={`tel:${mainContact}`}
-                    className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#ff6a00] px-4 py-3 text-sm font-semibold text-white hover:bg-[#e65f00]"
+                    className="flex w-full items-center justify-center gap-2 rounded-xl bg-orange-500 px-4 py-3 text-sm font-semibold text-white hover:bg-orange-600"
                   >
                     <Phone size={16} /> Call to book a visit
                   </a>
@@ -653,7 +653,7 @@ export default function HostelDetailPage() {
 
             <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
               <h2 className="flex items-center gap-2 text-sm font-bold text-slate-800">
-                <User size={16} className="text-[#ff6a00]" /> Contact details
+                <User size={16} className="text-orange-500" /> Contact details
               </h2>
               <div className="mt-3 space-y-2">
                 <InfoRow icon={User} label="Owner" value={hostel.ownerName} />
@@ -685,7 +685,7 @@ export default function HostelDetailPage() {
 
             <div className="rounded-2xl bg-[#0f1729] p-6 text-white">
               <p className="flex items-center gap-2 text-sm font-semibold">
-                <ShieldCheck size={16} className="text-[#ff6a00]" />
+                <ShieldCheck size={16} className="text-orange-500" />
                 Verified on UniFinder
               </p>
               <p className="mt-2 text-xs leading-relaxed text-slate-400">

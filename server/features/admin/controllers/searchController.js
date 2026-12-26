@@ -15,7 +15,10 @@ export const searchAccount = (req, res) => {
      ORDER BY (assigned_id = ?) DESC LIMIT 1`,
     [q, qNorm, `%${q}%`, `%${q}%`, q],
     (err, rows) => {
-      if (err) return res.status(500).json({ message: "DB error", error: err.message });
+      if (err) {
+        console.error("[searchAccount] DB error:", err.message);
+        return res.status(500).json({ message: "Server error" });
+      }
       if (!rows.length) return res.status(404).json({ message: "No account found for that ID" });
 
       const user = rows[0];

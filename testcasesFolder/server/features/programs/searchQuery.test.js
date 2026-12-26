@@ -6,7 +6,7 @@ import {
   parseSuggestionLimit,
   queryDistinctPrograms,
   queryProgramHierarchy,
-} from "./searchQuery.js";
+} from "../../../../server/features/programs/searchQuery.js";
 
 test("builds an uncapped hierarchy query from active published program offerings", () => {
   const { sql, values } = buildProgramHierarchyQuery();

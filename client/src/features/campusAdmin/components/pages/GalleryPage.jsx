@@ -62,13 +62,21 @@ export default function GalleryPage({ externalUploadTrigger = 0 }) {
     : images.filter((i) => i.category === catFilter);
 
   const toggleFeatured = async (id) => {
-    setImages((imgs) => imgs.map((img) => img.id === id ? { ...img, featured: !img.featured } : img));
+    const previousImages = images;
+    const wasFeatured = Boolean(images.find((img) => img.id === id)?.featured);
+    setImages((imgs) => imgs.map((img) => (
+      img.id === id
+        ? { ...img, featured: !wasFeatured }
+        : !wasFeatured
+          ? { ...img, featured: false }
+          : img
+    )));
     try {
-      await featureCampusImage(id);
-    } catch {
-
-      setImages((imgs) => imgs.map((img) => img.id === id ? { ...img, featured: !img.featured } : img));
-      toast.error("Could not update featured status.");
+      const { ok, data } = await featureCampusImage(id);
+      if (ok === false) throw new Error(data?.message || "Could not update featured status.");
+    } catch (error) {
+      setImages(previousImages);
+      toast.error(error.message || "Could not update featured status.");
     }
   };
 

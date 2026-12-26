@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { evaluateHostelCompletion } from "./hostelCompleteness.js";
+import { evaluateHostelCompletion } from "../../../../server/features/hostel/hostelCompleteness.js";
 
 test("approved hostels remain unpublished until every required detail is complete", () => {
   const result = evaluateHostelCompletion(
@@ -11,6 +11,16 @@ test("approved hostels remain unpublished until every required detail is complet
   assert.equal(result.displayStatus, "pending_details");
   assert.equal(result.isLive, false);
   assert.ok(result.missing.length > 0);
+});
+
+test("approved campus hostels without an affiliated campus are not live", () => {
+  const result = evaluateHostelCompletion(
+    { status: "approved", hostel_type: "campus" },
+    { rooms: [], photos: [], listing: null }
+  );
+
+  assert.equal(result.isLive, false);
+  assert.ok(result.missing.some((check) => check.key === "campus"));
 });
 
 test("approved complete hostel is live and reports its room counts", () => {

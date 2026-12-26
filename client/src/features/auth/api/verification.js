@@ -5,7 +5,7 @@ export async function listVerifications(statusTab = "pending") {
     `${API}/api/admin/verifications?status=${encodeURIComponent(statusTab)}`,
     { headers: authHeaders() },
   );
-  return { ok: res.ok, status: res.status, data: await res.json() };
+  return { ok: res.ok, status: res.status, data: await res.json().catch(() => ({})) };
 }
 
 export async function approveVerification(id) {
@@ -13,7 +13,7 @@ export async function approveVerification(id) {
     method: "PUT",
     headers: authHeaders(),
   });
-  return { ok: res.ok, data: await res.json() };
+  return { ok: res.ok, data: await res.json().catch(() => ({})) };
 }
 
 export async function rejectVerification(id, reason) {
@@ -22,7 +22,7 @@ export async function rejectVerification(id, reason) {
     headers: { ...authHeaders(), "Content-Type": "application/json" },
     body: JSON.stringify({ reason }),
   });
-  return { ok: res.ok, data: await res.json() };
+  return { ok: res.ok, data: await res.json().catch(() => ({})) };
 }
 
 export async function getUniversities() {
@@ -33,7 +33,9 @@ export async function getUniversities() {
 }
 
 export async function getMyVerification(uid) {
-  const res = await fetch(`${API}/api/university/verification/${uid}`);
+  const res = await fetch(`${API}/api/university/verification/${uid}`, {
+    headers: authHeaders(),
+  });
 
   if (res.status === 404) return null;
 
@@ -49,7 +51,10 @@ export async function submitUniversityVerification(formData, onProgress = () => 
   const res = await new Promise((resolve, reject) => {
     const request = new XMLHttpRequest();
     request.open("POST", `${API}/api/university/verification`);
-    request.setRequestHeader("Authorization", authHeaders().Authorization);
+    const headers = authHeaders();
+    if (headers.Authorization) {
+      request.setRequestHeader("Authorization", headers.Authorization);
+    }
     request.upload.addEventListener("progress", (event) => {
       if (event.lengthComputable) onProgress(Math.round((event.loaded / event.total) * 100));
     });
@@ -82,7 +87,7 @@ export async function adminListUniversities({ q = "", type = "", profile_status 
   params.set("page", String(page));
   params.set("limit", String(limit));
   const res = await fetch(`${API}/api/admin/universities?${params}`, { headers: authHeaders() });
-  return { ok: res.ok, status: res.status, data: await res.json() };
+  return { ok: res.ok, status: res.status, data: await res.json().catch(() => ({})) };
 }
 
 export async function adminListPrograms({ university_id = "", level = "", status = "", q = "", page = 1, limit = 25 } = {}) {
@@ -94,13 +99,13 @@ export async function adminListPrograms({ university_id = "", level = "", status
   params.set("page", String(page));
   params.set("limit", String(limit));
   const res = await fetch(`${API}/api/admin/programs?${params}`, { headers: authHeaders() });
-  return { ok: res.ok, status: res.status, data: await res.json() };
+  return { ok: res.ok, status: res.status, data: await res.json().catch(() => ({})) };
 }
 
 export async function adminListProgramRequests({ status = "pending", page = 1, limit = 25 } = {}) {
   const params = new URLSearchParams({ status, page: String(page), limit: String(limit) });
   const res = await fetch(`${API}/api/admin/program-requests?${params}`, { headers: authHeaders() });
-  return { ok: res.ok, status: res.status, data: await res.json() };
+  return { ok: res.ok, status: res.status, data: await res.json().catch(() => ({})) };
 }
 
 export async function adminApproveProgramRequest(id) {
@@ -108,7 +113,7 @@ export async function adminApproveProgramRequest(id) {
     method: "PUT",
     headers: authHeaders(),
   });
-  return { ok: res.ok, data: await res.json() };
+  return { ok: res.ok, data: await res.json().catch(() => ({})) };
 }
 
 export async function adminRejectProgramRequest(id, reason) {
@@ -117,14 +122,14 @@ export async function adminRejectProgramRequest(id, reason) {
     headers: { ...authHeaders(), "Content-Type": "application/json" },
     body: JSON.stringify({ reason }),
   });
-  return { ok: res.ok, data: await res.json() };
+  return { ok: res.ok, data: await res.json().catch(() => ({})) };
 }
 
 export async function adminListActivity({ university_id = "", page = 1, limit = 25 } = {}) {
   const params = new URLSearchParams({ page: String(page), limit: String(limit) });
   if (university_id) params.set("university_id", university_id);
   const res = await fetch(`${API}/api/admin/activity?${params}`, { headers: authHeaders() });
-  return { ok: res.ok, status: res.status, data: await res.json() };
+  return { ok: res.ok, status: res.status, data: await res.json().catch(() => ({})) };
 }
 
 export async function adminListCampusRegistrations({
@@ -140,7 +145,7 @@ export async function adminListCampusRegistrations({
     `${API}/api/admin/campus-registrations?${params}`,
     { headers: authHeaders() }
   );
-  return { ok: res.ok, status: res.status, data: await res.json() };
+  return { ok: res.ok, status: res.status, data: await res.json().catch(() => ({})) };
 }
 
 export async function adminUpdateCampusRegistrationStatus(id, body) {
@@ -152,5 +157,5 @@ export async function adminUpdateCampusRegistrationStatus(id, body) {
       body:    JSON.stringify(body),
     }
   );
-  return { ok: res.ok, status: res.status, data: await res.json() };
+  return { ok: res.ok, status: res.status, data: await res.json().catch(() => ({})) };
 }

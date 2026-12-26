@@ -2,51 +2,52 @@ import { v4 as uuidv4 } from "uuid";
 import bcrypt from "bcryptjs";
 import db from "../shared/db.js";
 
-const DEFAULT_ADMIN = {
-  name: "Super Admin",
-  username: "superadmin",
-  email: "superadmin@unifinder.com",
-  password: "Admin@123",
-  role: "admin",
-};
-
 export const seedSuperAdmin = () =>
   new Promise((resolve) => {
-    const { name, username, email, password, role } = DEFAULT_ADMIN;
-    const hashed = bcrypt.hashSync(password, 10);
+    if (process.env.SEED_ADMIN !== "true") {
+      return resolve();
+    }
+
+    const name = process.env.SEED_ADMIN_NAME || "Super Admin";
+    const username = process.env.SEED_ADMIN_USERNAME || "superadmin";
+    const email = (process.env.SEED_ADMIN_EMAIL || "").trim().toLowerCase();
+    const password = process.env.SEED_ADMIN_PASSWORD || "";
+    const role = "admin";
+
+    if (!email || !password) {
+      console.warn("SEED_ADMIN is true, but SEED_ADMIN_EMAIL or SEED_ADMIN_PASSWORD is missing. Skipping admin seed.");
+      return resolve();
+    }
 
     db.query(
       "SELECT id FROM Student_signup WHERE LOWER(email) = LOWER(?)",
       [email],
       (err, rows) => {
         if (err) {
-          console.log("Seed admin error:", err.message);
+          console.error("Seed admin error:", err.message);
           return resolve();
         }
 
         if (rows.length > 0) {
-
-          db.query(
-            "UPDATE Student_signup SET password = ?, name = ?, username = ? WHERE LOWER(email) = LOWER(?)",
-            [hashed, name, username, email],
-            (updErr) => {
-              if (updErr) console.log("Seed admin update error:", updErr.message);
-              else console.log(`SuperAdmin password synced -> ${email} / ${password}`);
-              resolve();
-            },
-          );
-          return;
+          console.log(`SuperAdmin account already exists for ${email}; leaving existing password unchanged.`);
+          return resolve();
         }
 
-        db.query(
-          "INSERT INTO Student_signup (id, name, username, email, password, role) VALUES (?,?,?,?,?,?)",
-          [uuidv4(), name, username, email, hashed, role],
-          (err2) => {
-            if (err2) console.log("Seed admin insert error:", err2.message);
-            else console.log(`SuperAdmin seeded -> ${email} / ${password}`);
-            resolve();
+        bcrypt.hash(password, 10, (hashErr, hashed) => {
+          if (hashErr) {
+            console.error("Seed admin hash error:", hashErr.message);
+            return resolve();
           }
-        );
+          db.query(
+            "INSERT INTO Student_signup (id, name, username, email, password, role, email_verified) VALUES (?,?,?,?,?,?,1)",
+            [uuidv4(), name, username, email, hashed, role],
+            (err2) => {
+              if (err2) console.error("Seed admin insert error:", err2.message);
+              else console.log(`SuperAdmin seeded for ${email}`);
+              resolve();
+            }
+          );
+        });
       }
     );
   });

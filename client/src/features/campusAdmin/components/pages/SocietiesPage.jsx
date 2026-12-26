@@ -55,7 +55,7 @@ function SocietyCard({ society, onEdit, onDelete }) {
   );
 }
 
-export default function SocietiesPage() {
+export default function SocietiesPage({ externalAddTrigger = 0 }) {
   const { campus } = useCampusAdmin();
   const campusId   = campus?.id;
 
@@ -82,8 +82,13 @@ export default function SocietiesPage() {
 
   useEffect(() => { load(); }, [load]);
 
-  const openAdd  = () => { setEditing(null); setForm({ name:"", category:"Technical", description:"" }); setFormOpen(true); };
+  const openAdd  = useCallback(() => { setEditing(null); setForm({ name:"", category:"Technical", description:"" }); setFormOpen(true); }, []);
   const openEdit = (s) => { setEditing(s); setForm({ name:s.name, category:s.category, description:s.description || "" }); setFormOpen(true); };
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Handle the external add-society trigger.
+    if (externalAddTrigger > 0) openAdd();
+  }, [externalAddTrigger, openAdd]);
 
   const handleSave = async () => {
     if (!form.name.trim()) { toast.error("Name is required"); return; }
@@ -109,11 +114,12 @@ export default function SocietiesPage() {
 
   const doDelete = async () => {
     try {
-      await deleteCampusSociety(deleteId);
+      const { ok, data } = await deleteCampusSociety(deleteId);
+      if (!ok) throw new Error(data?.message || "Delete failed");
       toast.success("Society removed");
       await load();
-    } catch {
-      toast.error("Delete failed");
+    } catch (error) {
+      toast.error(error.message || "Delete failed");
     } finally {
       setDeleteId(null);
     }

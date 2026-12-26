@@ -13,7 +13,6 @@ import { API, resendVerificationEmail } from "../../../shared/api/client";
 function Login() {
   const navigate = useNavigate();
   const { login } = useAuth();
-  const [showSuccess, setShowSuccess] = useState(false);
   const [loading, setLoading] = useState(false);
   const [showPass, setShowPass] = useState(false);
   const [showForgot, setShowForgot] = useState(false);
@@ -82,7 +81,7 @@ function Login() {
         }),
       });
 
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
 
       if (res.ok) {
         await login({
@@ -128,7 +127,7 @@ function Login() {
             const hostelResponse = await fetch(`${API}/api/hostels/mine`, {
               headers: { Authorization: `Bearer ${data.token}` },
             });
-            const hostelData = await hostelResponse.json();
+            const hostelData = await hostelResponse.json().catch(() => ({}));
             const registrations = Array.isArray(hostelData.hostels) ? hostelData.hostels : [];
             const approved = registrations.some((hostel) => hostel.status === "approved");
             navigate(
@@ -192,9 +191,13 @@ function Login() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: forgotEmail }),
       });
-      const data = await res.json();
-      setForgotSent(true);
-      toast.success(data.message || "If that email exists, a reset link has been sent.");
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        setForgotSent(true);
+        toast.success(data.message || "If that email exists, a reset link has been sent.");
+      } else {
+        toast.error(data.message || "Could not send reset link.");
+      }
     } catch (error) {
       toast.error("Server error");
     } finally {
@@ -203,13 +206,13 @@ function Login() {
   };
 
   return (
-    <div className="fixed top-0 left-0 w-full h-screen flex justify-center items-center p-4 bg-gray-100">
-      <div className="relative flex w-[1000px] min-h-[560px] max-w-[95%] max-h-[94vh] bg-white rounded-[40px] overflow-hidden shadow-[0_15px_40px_rgba(0,0,0,0.15)]">
-        <div className="relative w-full md:w-1/2 px-5 md:px-[50px] py-8 md:py-[40px] flex flex-col justify-center overflow-y-auto [&::-webkit-scrollbar]:hidden [scrollbar-width:none]">
+    <div className="fixed top-0 left-0 w-full h-screen flex justify-center items-center p-4 sm:p-6 bg-gray-100">
+      <div className="relative flex w-[1000px] min-h-0 max-w-[95%] max-h-[94vh] bg-white rounded-[40px] overflow-hidden shadow-[0_15px_40px_rgba(0,0,0,0.15)]">
+        <div className="relative w-full md:w-1/2 px-5 md:px-[50px] py-8 md:py-10 flex flex-col justify-center overflow-y-auto [&::-webkit-scrollbar]:hidden [scrollbar-width:none]">
           <div  onClick={() => navigate('/')}  className="flex items-center gap-2 mb-3">
             <img src={logo} alt="Uni Finder Logo" className="w-8" />
             <h2 className="text-xl font-semibold text-gray-700">
-              Uni <span className="text-orange-500">Finder</span>
+              Uni<span className="text-orange-500">Finder</span>
             </h2>
           </div>
 

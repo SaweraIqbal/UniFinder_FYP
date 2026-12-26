@@ -19,7 +19,7 @@ services:
       DB_USER: root
       DB_PASS: ""
       DB_NAME: uni_finder
-      JWT_SECRET: secretkey
+      JWT_SECRET: ${JWT_SECRET:?set in .env}
       CHOKIDAR_USEPOLLING: "true" # reliable file-watching on Windows mounts
     ports:
       - "5000:5000"

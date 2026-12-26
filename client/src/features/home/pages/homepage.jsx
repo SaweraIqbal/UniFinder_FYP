@@ -513,7 +513,7 @@ function ProgramPicker({ selected, onToggle }) {
           setOpen(willOpen);
           if (willOpen) loadPrograms();
         }}
-        className={`flex items-center gap-1.5 px-32 py-2 text-sm font-medium rounded-lg border transition-all whitespace-nowrap flex-1 ${
+        className={`flex items-center gap-1.5 px-3 py-2 text-sm font-medium rounded-lg border transition-all whitespace-nowrap flex-1 ${
           selected.length > 0
             ? "bg-orange-50 text-orange-600 border-orange-200 shadow-sm"
             : "bg-white text-gray-600 border-gray-200 hover:border-orange-300 hover:text-orange-500"
@@ -606,7 +606,7 @@ function ProgramChip({ label, onRemove }) {
   );
 }
 
-function AdvancedFilters({ filters, setFilters, onResetAll, matchCount = 19, filterOptions = { provinces: [] } }) {
+function AdvancedFilters({ filters, setFilters, onResetAll, matchCount, filterOptions = { provinces: [] } }) {
   const toggleFilterArray = (key, val) =>
     setFilters((prev) => ({
       ...prev,
@@ -918,9 +918,11 @@ function AdvancedFilters({ filters, setFilters, onResetAll, matchCount = 19, fil
             <span>40%</span>
             <span>100%</span>
           </div>
-          <p className="text-xs text-green-700 font-medium mt-1.5 flex items-center gap-1">
-            <span>{minMarksValue === 40 ? `All ${matchCount} campuses match` : `${matchCount} campuses match`}</span>
-          </p>
+          {matchCount !== undefined && (
+            <p className="text-xs text-green-700 font-medium mt-1.5 flex items-center gap-1">
+              <span>{minMarksValue === 40 ? `All ${matchCount} campuses match` : `${matchCount} campuses match`}</span>
+            </p>
+          )}
         </div>
 
         <div>
@@ -1102,13 +1104,21 @@ function HomePage() {
   const navigate = useNavigate();
   const location = useLocation();
   const locationState = location.state || {};
+  // Ref to the campus grid section so the search bar can scroll the user to
+  // the (re)filtered cards instead of navigating away.
+  const campusSectionRef = useRef(null);
 
   const [filters, setFilters] = useState(INITIAL_FILTERS);
   // filterOptions is loaded once by CampusGrid and lifted here so both the
   // desktop sidebar and the mobile overlay receive the same live data.
   const [filterOptions, setFilterOptions] = useState({ provinces: [] });
 
-  const [selectedPrograms, setSelectedPrograms] = useState([]);
+  // Seeded from the landing page when a program was picked in its search bar.
+  const [selectedPrograms, setSelectedPrograms] = useState(() =>
+    Array.isArray(locationState.programSelections)
+      ? locationState.programSelections
+      : []
+  );
   const [showAdvancedFilters, setShowAdvancedFilters] = useState(true);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [searchValues, setSearchValues] = useState({
@@ -1116,6 +1126,15 @@ function HomePage() {
     city: locationState.city || "",
     university: locationState.university || "",
   });
+
+  // Clear location state from the browser's session-history entry immediately
+  // after we've consumed it. Without this, a hard refresh replays the state
+  // and re-seeds the search fields (e.g. the user sees "A" after refreshing).
+  useEffect(() => {
+    if (location.state) {
+      navigate(location.pathname + location.search, { replace: true, state: null });
+    }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleProgramToggle = (selection) =>
     setSelectedPrograms((prev) =>
@@ -1128,6 +1147,21 @@ function HomePage() {
     setSelectedPrograms((prev) =>
       prev.filter((item) => programSelectionKey(item) !== programSelectionKey(selection)),
     );
+
+  // Called when a program is picked in the hero search bar: apply the exact
+  // same structured filter the "Degree & Program" toolbar uses (adds the
+  // selection to selectedPrograms) and scroll to the cards on THIS page —
+  // no navigation to a separate results page.
+  const handleProgramSelected = (selection) => {
+    setSelectedPrograms((prev) =>
+      prev.some((item) => programSelectionKey(item) === programSelectionKey(selection))
+        ? prev
+        : [...prev, selection],
+    );
+    window.setTimeout(() => {
+      campusSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 50);
+  };
 
   const handleResetAll = () => {
     setFilters(INITIAL_FILTERS);
@@ -1149,22 +1183,36 @@ function HomePage() {
         >
           <source src={heroVideo} type="video/mp4" />
         </video>
-        <div className="absolute inset-0 bg-black bg-opacity-45" />
+        {/* stronger overlay so text is always legible */}
+        <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-black/50 to-black/70" />
         <div className="relative z-10 w-full max-w-7xl mx-auto px-4 sm:px-6 py-10">
           <div className="text-center text-white mb-8 sm:mb-12">
-            <h2 className="text-2xl sm:text-4xl md:text-5xl font-bold mb-3 sm:mb-4">
-              Find Your Future at the Perfect University
-            </h2>
+            {/* eyebrow */}
+            <span className="inline-flex items-center gap-2 text-xs font-semibold tracking-widest uppercase bg-white/15 backdrop-blur-sm border border-white/20 text-white/90 px-4 py-1.5 rounded-full mb-5">
+              <span className="w-1.5 h-1.5 rounded-full bg-orange-400 inline-block" />
+              Explore campuses across Pakistan
+            </span>
+            <h1 className="text-white/80 text-3xl sm:text-4xl md:text-5xl font-bold mb-4 leading-tight drop-shadow-lg">
+              Discover your{" "}
+              <span className="text-orange-400">perfect campus.</span>
+            </h1>
+            <p className="text-white/80 text-sm sm:text-base max-w-xl mx-auto leading-relaxed drop-shadow">
+              Filter by program, city, or university and compare side by side.
+            </p>
           </div>
           <SearchBar
             onShowAdvancedFilters={() => setShowAdvancedFilters(true)}
             searchValues={searchValues}
             onSearchChange={setSearchValues}
+            onProgramSelected={handleProgramSelected}
           />
         </div>
       </section>
 
-      <section className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-10">
+      <section
+        ref={campusSectionRef}
+        className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-10 scroll-mt-20"
+      >
 
         <div className="lg:hidden mb-4">
           <button
@@ -1267,6 +1315,12 @@ function CampusGrid({
       : []
   );
   const MAX_SELECT = 3;
+
+  // ── Initial campus card limit ("View All" reveals the rest) ────────────
+  // 15–21 cards in the normal view; "View All Campuses" below the grid
+  // expands to show every remaining campus.
+  const INITIAL_CAMPUS_LIMIT = 18;
+  const [visibleCount, setVisibleCount] = useState(INITIAL_CAMPUS_LIMIT);
 
   const [liveCampuses, setLiveCampuses] = useState([]);
   const [apiLoading, setApiLoading] = useState(true);
@@ -1472,6 +1526,29 @@ function CampusGrid({
     return list;
   }, [filtered, sortBy]);
 
+  // Whenever the filters change, collapse the grid back to the initial
+  // limited view so the user re-browses the top results first.
+  // (Render-time state adjustment — the recommended alternative to an
+  // effect that calls setState, per React docs.)
+  const filterSignature = JSON.stringify({
+    filters,
+    programs: selectedPrograms.map(programSelectionKey),
+    searchCity,
+    searchUniversity,
+    searchProgram,
+    sortBy,
+  });
+  const [lastFilterSignature, setLastFilterSignature] = useState(filterSignature);
+  if (lastFilterSignature !== filterSignature) {
+    setLastFilterSignature(filterSignature);
+    setVisibleCount(INITIAL_CAMPUS_LIMIT);
+  }
+
+  const visibleCampuses = useMemo(
+    () => displayed.slice(0, visibleCount),
+    [displayed, visibleCount],
+  );
+
   const activeSortLabel =
     SORT_OPTIONS.find((o) => o.id === sortBy)?.label || "Sort";
 
@@ -1516,14 +1593,16 @@ function CampusGrid({
         <div className="flex-1 min-w-[8px]" />
         <p className="text-sm text-gray-500 whitespace-nowrap">
           {apiLoading ? (
-            <span className="text-gray-400">Loading campusesâ€¦</span>
+            <span className="text-gray-400">Loading campuses…</span>
           ) : apiError ? (
             <span className="text-red-600">Campus list unavailable</span>
           ) : (
             <>
               Showing{" "}
               <span className="font-semibold text-gray-700">
-                {displayed.length}
+                {displayed.length > visibleCount
+                  ? `${Math.min(visibleCount, displayed.length)} of ${displayed.length}`
+                  : displayed.length}
               </span>{" "}
               {displayed.length === 1 ? "campus" : "campuses"}
             </>
@@ -1704,7 +1783,7 @@ function CampusGrid({
                   : "space-y-4"
               }
             >
-              {displayed.map((campus) => {
+              {visibleCampuses.map((campus) => {
                 const isSelected = selectedIds.includes(campus.id);
                 const isDisabled =
                   selectMode && !isSelected && selectedIds.length >= MAX_SELECT;
@@ -1721,6 +1800,38 @@ function CampusGrid({
               })}
             </div>
           )}
+
+          {/* ---- "View All" below the limited campus cards ---- */}
+          {!apiLoading && !apiError && displayed.length > visibleCount ? (
+            <div className="flex flex-col items-center gap-2 mt-8">
+              <button
+                type="button"
+                onClick={() => setVisibleCount(displayed.length)}
+                className="px-6 py-2.5 text-sm font-semibold text-white bg-orange-500 rounded-xl hover:bg-orange-600 active:scale-95 transition-all shadow-md"
+              >
+                View All Campuses
+                <span className="ml-1.5 font-normal opacity-90">
+                  ({displayed.length - visibleCount} more)
+                </span>
+              </button>
+              <p className="text-xs text-gray-400">
+                Showing {visibleCount} of {displayed.length} campuses
+              </p>
+            </div>
+          ) : !apiLoading && visibleCount > INITIAL_CAMPUS_LIMIT && displayed.length > INITIAL_CAMPUS_LIMIT ? (
+            <div className="flex justify-center mt-8">
+              <button
+                type="button"
+                onClick={() => {
+                  setVisibleCount(INITIAL_CAMPUS_LIMIT);
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }}
+                className="px-6 py-2.5 text-sm font-medium text-orange-600 border border-orange-300 rounded-xl hover:bg-orange-50 transition-all"
+              >
+                Show Less
+              </button>
+            </div>
+          ) : null}
         </main>
       </div>
 
@@ -1837,7 +1948,7 @@ function CampusCard({ campus, selectMode, isSelected, isDisabled, onSelect }) {
 
       <div className="p-4 flex flex-col flex-1">
         <h3
-          className="font-bold text-[15px] text-gray-900 leading-tight mb-0.5 line-clamp-1"
+          className="font-bold text-[15px] text-gray-900 leading-tight mb-0.5 line-clamp-2"
           title={campus.campusName}
         >
           {campus.campusName}
@@ -1847,7 +1958,7 @@ function CampusCard({ campus, selectMode, isSelected, isDisabled, onSelect }) {
             e.stopPropagation();
             navigate(`/universities/${campus.universityId}`);
           }}
-          className="text-xs text-orange-500 hover:text-orange-600 hover:underline font-medium mb-3 block text-left truncate"
+          className="text-xs text-orange-500 hover:text-orange-600 hover:underline font-medium mb-3 block text-left truncate w-full"
           title={campus.universityName}
         >
           {campus.universityName}

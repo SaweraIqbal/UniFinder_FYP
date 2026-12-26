@@ -53,7 +53,8 @@ export const addCampusImage = (req, res) => {
     (ownerError, campuses) => {
       if (ownerError) {
         discardUpload();
-        return res.status(500).json({ message: "DB error", error: ownerError.message });
+        console.error("Campus image owner lookup failed:", ownerError.message);
+        return res.status(500).json({ message: "DB error" });
       }
       if (!campuses.length) {
         discardUpload();
@@ -67,7 +68,8 @@ export const addCampusImage = (req, res) => {
         (err) => {
           if (err) {
             discardUpload();
-            return res.status(500).json({ message: "DB error", error: err.message });
+            console.error("Campus image insert failed:", err.message);
+            return res.status(500).json({ message: "DB error" });
           }
 
           db.query(
@@ -93,7 +95,10 @@ export const listCampusImages = (req, res) => {
      ORDER BY featured DESC, created_at DESC`,
     [req.params.campusId],
     (err, rows) => {
-      if (err) return res.status(500).json({ message: "DB error", error: err.message });
+      if (err) {
+        console.error("Campus image list failed:", err.message);
+        return res.status(500).json({ message: "DB error" });
+      }
       return res.status(200).json(rows);
     }
   );
@@ -110,12 +115,18 @@ export const deleteCampusImage = (req, res) => {
     [imageId, req.user.id],
     (lookupError, rows) => {
       if (lookupError)
-        return res.status(500).json({ message: "DB error", error: lookupError.message });
+        {
+          console.error("Campus image lookup failed:", lookupError.message);
+          return res.status(500).json({ message: "DB error" });
+        }
       if (!rows.length) return res.status(404).json({ message: "Image not found" });
 
       db.query("DELETE FROM campus_images WHERE id=?", [imageId], async (deleteError, result) => {
         if (deleteError)
-          return res.status(500).json({ message: "DB error", error: deleteError.message });
+          {
+            console.error("Campus image delete failed:", deleteError.message);
+            return res.status(500).json({ message: "DB error" });
+          }
         if (!result.affectedRows)
           return res.status(404).json({ message: "Image not found" });
 
@@ -158,8 +169,19 @@ export const deleteCampusImage = (req, res) => {
 export const featureCampusImage = (req, res) => {
   const { imageId } = req.params;
 
-  db.query("SELECT campus_id, image_url, featured FROM campus_images WHERE id=?", [imageId], (err, rows) => {
-    if (err || !rows.length)
+  db.query(
+    `SELECT ci.campus_id, ci.image_url, ci.featured
+     FROM campus_images ci
+     JOIN campuses c ON c.id = ci.campus_id
+     WHERE ci.id = ? AND c.campus_admin_uid = ?
+     LIMIT 1`,
+    [imageId, req.user.id],
+    (err, rows) => {
+    if (err) {
+      console.error("Campus image feature lookup failed:", err.message);
+      return res.status(500).json({ message: "DB error" });
+    }
+    if (!rows.length)
       return res.status(404).json({ message: "Image not found" });
 
     const { campus_id, image_url, featured } = rows[0];
@@ -169,7 +191,10 @@ export const featureCampusImage = (req, res) => {
       "UPDATE campus_images SET featured=? WHERE id=?",
       [newFeatured, imageId],
       (e2) => {
-        if (e2) return res.status(500).json({ message: "DB error", error: e2.message });
+        if (e2) {
+          console.error("Campus image feature update failed:", e2.message);
+          return res.status(500).json({ message: "DB error" });
+        }
 
         if (newFeatured) {
           db.query(

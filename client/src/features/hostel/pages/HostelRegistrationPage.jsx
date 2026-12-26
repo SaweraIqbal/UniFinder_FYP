@@ -11,6 +11,13 @@ import GoogleMapPreview from "../../../shared/components/GoogleMapPreview";
 const DOCUMENT_TYPES = ["application/pdf", "image/jpeg", "image/png"];
 const DOCUMENT_ACCEPT = ".pdf,.jpg,.jpeg,.png";
 
+function parseCoordinates(value) {
+  const parts = String(value || "").split(",").map((part) => part.trim());
+  if (parts.length !== 2 || parts.some((part) => !part)) return null;
+  const coordinates = parts.map(Number);
+  return coordinates.every(Number.isFinite) ? coordinates : null;
+}
+
 const inputClass = "w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100";
 const labelClass = "mb-1 block text-xs font-medium text-slate-600";
 
@@ -53,6 +60,7 @@ export default function HostelRegistrationPage() {
   });
   const [submitting, setSubmitting] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [confirmed, setConfirmed] = useState(false);
 
   useEffect(() => {
     if (!user || !["hostel", "campus_hostel"].includes(user.role) || !["hostel", "campus_hostel"].includes(role)) {
@@ -93,12 +101,16 @@ export default function HostelRegistrationPage() {
 
   const submit = async (event) => {
     event.preventDefault();
+    if (!confirmed) {
+      toast.error("Confirm that the hostel information and documents are accurate.");
+      return;
+    }
     if (campusHostel && !form.campus_id) {
       toast.error("Select the campus first.");
       return;
     }
-    const coordinates = form.gps.split(",").map((value) => Number(value.trim()));
-    if (coordinates.length !== 2 || !coordinates.every(Number.isFinite) || coordinates[0] < -90 || coordinates[0] > 90 || coordinates[1] < -180 || coordinates[1] > 180) {
+    const coordinates = parseCoordinates(form.gps);
+    if (!coordinates || coordinates[0] < -90 || coordinates[0] > 90 || coordinates[1] < -180 || coordinates[1] > 180) {
       toast.error("Enter valid GPS coordinates as latitude, longitude, or use your current location.");
       return;
     }
@@ -249,8 +261,8 @@ export default function HostelRegistrationPage() {
 
         <Section title="Hostel location">
           {(() => {
-            const rawParts = form.gps.split(",").map((v) => Number(v.trim()));
-            const hasValidCoords = rawParts.length === 2 && Number.isFinite(rawParts[0]) && Number.isFinite(rawParts[1]);
+            const rawParts = parseCoordinates(form.gps) || [];
+            const hasValidCoords = rawParts.length === 2;
             return (
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
@@ -307,8 +319,8 @@ export default function HostelRegistrationPage() {
           })()}
 
           {pickerOpen && (() => {
-            const rawParts = form.gps.split(",").map((v) => Number(v.trim()));
-            const hasValidCoords = rawParts.length === 2 && Number.isFinite(rawParts[0]) && Number.isFinite(rawParts[1]);
+            const rawParts = parseCoordinates(form.gps) || [];
+            const hasValidCoords = rawParts.length === 2;
             return (
               <GoogleMapPicker
                 lat={hasValidCoords ? rawParts[0] : ""}
@@ -342,7 +354,13 @@ export default function HostelRegistrationPage() {
         </Section>
 
         <label className="flex items-start gap-3 rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-600">
-          <input type="checkbox" required className="mt-0.5 accent-orange-500" />
+          <input
+            type="checkbox"
+            checked={confirmed}
+            onChange={(event) => setConfirmed(event.target.checked)}
+            required
+            className="mt-0.5 accent-orange-500"
+          />
           <span>I confirm that the hostel information and uploaded documents are accurate and authorized for verification.</span>
         </label>
 

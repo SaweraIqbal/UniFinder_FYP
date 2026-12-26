@@ -37,26 +37,29 @@ async function toPngFile(file) {
   const blob = new Blob([svgText], { type: "image/svg+xml" });
   const url = URL.createObjectURL(blob);
 
-  const img = new Image();
-  img.crossOrigin = "anonymous";
-  await new Promise((resolve, reject) => {
-    img.onload = resolve;
-    img.onerror = reject;
-    img.src = url;
-  });
+  try {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    await new Promise((resolve, reject) => {
+      img.onload = resolve;
+      img.onerror = reject;
+      img.src = url;
+    });
 
-  const canvas = document.createElement("canvas");
-  const size = Math.max(img.width, img.height);
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext("2d");
-  ctx.clearRect(0, 0, size, size);
-  ctx.drawImage(img, 0, 0, size, size);
-  URL.revokeObjectURL(url);
+    const canvas = document.createElement("canvas");
+    const size = Math.max(img.width, img.height);
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext("2d");
+    ctx.clearRect(0, 0, size, size);
+    ctx.drawImage(img, 0, 0, size, size);
 
-  const pngBlob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
-  const baseName = file.name.replace(/\.[^.]+$/, "");
-  return new File([pngBlob], `${baseName}.png`, { type: "image/png" });
+    const pngBlob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+    const baseName = file.name.replace(/\.[^.]+$/, "");
+    return new File([pngBlob], `${baseName}.png`, { type: "image/png" });
+  } finally {
+    URL.revokeObjectURL(url);
+  }
 }
 
 function StatTile({ label, value, Icon, color, bg, loading }) {
@@ -222,9 +225,7 @@ export default function UniversityProfileSection() {
       if (!ok) {
 
         setForm(snapshot);
-        setSaveError(data?.error?.message || data?.error?.fields
-          ? Object.values(data.error.fields || {}).join(" ")
-          : "Could not save changes.");
+        setSaveError(data?.error?.fields ? Object.values(data.error.fields).join(" ") : (data?.error?.message || "Could not save changes."));
         addToast("Changes could not be saved.", "error");
       } else {
         setFormDirty(false);
@@ -263,7 +264,7 @@ export default function UniversityProfileSection() {
       }
       if (!ok) {
         setLogoUrl(university?.logo_url || null);
-        setLogoError(data?.error?.message || "Logo upload failed.");
+        setLogoError(data?.error?.message || data?.message || "Logo upload failed.");
         return;
       }
       setLogoUrl(data.logo_url);
@@ -274,6 +275,7 @@ export default function UniversityProfileSection() {
       setLogoError("Network error — logo not uploaded.");
     } finally {
       setUploadingLogo(false);
+      URL.revokeObjectURL(previewUrl);
     }
   };
 
@@ -299,7 +301,7 @@ export default function UniversityProfileSection() {
       }
       if (!ok) {
         setBannerUrl(university?.banner_url || null);
-        setBannerError(data?.error?.message || "Banner upload failed.");
+        setBannerError(data?.error?.message || data?.message || "Banner upload failed.");
         return;
       }
       setBannerUrl(data.banner_url);
@@ -310,6 +312,7 @@ export default function UniversityProfileSection() {
       setBannerError("Network error — banner not uploaded.");
     } finally {
       setUploadingBanner(false);
+      URL.revokeObjectURL(previewUrl);
     }
   };
 

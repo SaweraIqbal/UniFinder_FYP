@@ -139,7 +139,6 @@ export const deleteFile = async (req, res) => {
 
     // Clear any URL columns in student tables that referenced this file
     // We match on the basename to avoid storing absolute paths
-    const fileUrl = `/api/student/files/${safeFilename}`;
     const urlLike = `%${safeFilename}%`;
 
     // Student_Profile
@@ -149,6 +148,13 @@ export const deleteFile = async (req, res) => {
          cnic_doc_url = CASE WHEN cnic_doc_url LIKE ? THEN NULL ELSE cnic_doc_url END
        WHERE user_uid = ?`,
       [urlLike, urlLike, userId]
+    );
+
+    await q(
+      `UPDATE Student_signup SET
+         avatar_url = CASE WHEN avatar_url LIKE ? THEN NULL ELSE avatar_url END
+       WHERE id = ?`,
+      [urlLike, userId]
     );
 
     // Academic records (certificate + equivalence)
@@ -243,8 +249,8 @@ export const getDocuments = async (req, res) => {
       });
     };
 
-    if (profile?.photo_url)    pushDoc("photo",       "Profile Photo",          "personal");
-    if (profile?.cnic_doc_url) pushDoc("cnic_doc",    "CNIC / B-Form Copy",     "personal");
+    if (profile?.photo_url)    pushDoc("photo",       "Profile Photo",          "personal", profile.photo_url);
+    if (profile?.cnic_doc_url) pushDoc("cnic_doc",    "CNIC / B-Form Copy",     "personal", profile.cnic_doc_url);
 
     for (const rec of academic) {
       if (rec.certificate_url)

@@ -50,7 +50,9 @@ async function fetchRoadDistance(originLat, originLng, destLat, destLng) {
           };
         }
       }
-    } catch {}
+    } catch {
+      // Fall back to the OSRM route request when OpenRouteService is unavailable.
+    }
   }
 
   const osrmUrl =
@@ -539,7 +541,7 @@ function Row({ label, value, highlight }) {
   );
 }
 
-function DistanceSection({ campuses, userCoords, locationError, requestLocation, onOpenMap }) {
+function DistanceSection({ campuses, userCoords, locationError, onOpenMap }) {
 
   const [roadDistances, setRoadDistances] = useState({});
 
@@ -689,8 +691,8 @@ function HostelsSection({ campuses }) {
       <div className={`grid gap-3 ${campusGridColumns(campuses.length)}`}>
         {campuses.map((c, i) => {
           const live  = (c.hostels || []).filter((h) => h.status === "live" || !h.status);
-          const boys  = live.filter((h) => h.gender === "Boys");
-          const girls = live.filter((h) => h.gender === "Girls");
+          const boys  = live.filter((h) => String(h.gender || "").toLowerCase() === "boys");
+          const girls = live.filter((h) => String(h.gender || "").toLowerCase() === "girls");
           const prices = live.map((h) => Number(h.rent_min)).filter((n) => n > 0);
           return (
             <div key={c.id} className={`rounded-xl border border-slate-200/70 bg-white p-4 ${TOP_BORDER[i]}`}>
@@ -714,8 +716,8 @@ function HostelsSection({ campuses }) {
         })}
       </div>
       <CompareGrid campuses={campuses} rows={[
-        { label: "Boys Hostels",  values: campuses.map((c) => (c.hostels || []).filter((h) => h.gender === "Boys").length  || "—") },
-        { label: "Girls Hostels", values: campuses.map((c) => (c.hostels || []).filter((h) => h.gender === "Girls").length || "—") },
+        { label: "Boys Hostels",  values: campuses.map((c) => (c.hostels || []).filter((h) => String(h.gender || "").toLowerCase() === "boys").length  || "—") },
+        { label: "Girls Hostels", values: campuses.map((c) => (c.hostels || []).filter((h) => String(h.gender || "").toLowerCase() === "girls").length || "—") },
         { label: "Starting Rent", values: campuses.map((c) => {
             const prices = (c.hostels || []).map((h) => Number(h.rent_min)).filter((n) => n > 0);
             return prices.length ? <span className="font-semibold text-slate-800">{Rs(Math.min(...prices))}/mo</span> : "—";
@@ -735,7 +737,6 @@ function ScholarshipsSection({ campuses }) {
   const [drawer, setDrawer] = useState(null);
   const lists = campuses.map((c) => (Array.isArray(c.scholarships) ? c.scholarships : []));
   const TOP_BORDER = ["border-t-[3px] border-t-orange-500", "border-t-[3px] border-t-slate-500", "border-t-[3px] border-t-emerald-500"];
-  const DRAWER_ACCENT = ["border-l-orange-500", "border-l-slate-500", "border-l-emerald-500"];
 
   return (
     <div className="space-y-6">
@@ -746,9 +747,12 @@ function ScholarshipsSection({ campuses }) {
             <p className="text-3xl font-semibold text-slate-800">{lists[i].length}</p>
             <p className="text-xs text-slate-400 mb-4">scholarship{lists[i].length !== 1 ? "s" : ""} available</p>
             {lists[i].length > 0 ? (
-              <button type="button" onClick={() => setDrawer(i)}
-                className="inline-flex items-center gap-1.5 text-xs font-semibold px-4 py-2 rounded-lg bg-orange-500 text-white hover:bg-orange-600 transition-colors">
-                View Details →
+              <button
+                type="button"
+                onClick={() => setDrawer(i)}
+                className="inline-flex items-center gap-1.5 text-xs font-semibold px-4 py-2 rounded-xl bg-orange-500 text-white hover:bg-orange-600 active:scale-95 transition-all"
+              >
+                View Details
               </button>
             ) : (
               <span className="text-xs italic text-slate-300">Not provided</span>
@@ -759,17 +763,18 @@ function ScholarshipsSection({ campuses }) {
 
       {drawer !== null && (
         <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm"
           onClick={() => setDrawer(null)}
         >
           <div
-            className="relative bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[80vh] flex flex-col overflow-hidden"
+            className="relative bg-white rounded-2xl shadow-2xl w-full max-w-lg flex flex-col overflow-hidden"
+            style={{ maxHeight: "85vh" }}
             onClick={(e) => e.stopPropagation()}
           >
-            {/* Drawer header */}
-            <div className={`flex items-center justify-between px-6 py-4 border-b border-slate-100 border-l-4 ${DRAWER_ACCENT[drawer]}`}>
+            {/* Modal header */}
+            <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100 shrink-0">
               <div>
-                <p className="text-[10px] font-medium uppercase tracking-wide text-slate-400">{campuses[drawer].name}</p>
+                <p className="text-xs text-slate-400 uppercase tracking-wide font-medium">{campuses[drawer].university_name || campuses[drawer].name}</p>
                 <h3 className="text-base font-semibold text-slate-800 mt-0.5">
                   {lists[drawer].length} Scholarship{lists[drawer].length !== 1 ? "s" : ""}
                 </h3>
@@ -777,39 +782,60 @@ function ScholarshipsSection({ campuses }) {
               <button
                 type="button"
                 onClick={() => setDrawer(null)}
-                className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:bg-slate-100 transition-colors"
+                className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition-colors"
                 aria-label="Close"
               >
                 <X size={16} />
               </button>
             </div>
 
-            {/* Drawer body */}
+            {/* Modal body — scrollable */}
             <div className="flex-1 overflow-y-auto p-4 space-y-3">
               {lists[drawer].length === 0 ? (
                 <div className="py-12 text-center">
-                  <p className="text-sm italic text-slate-300">Nothing published yet</p>
+                  <p className="text-sm text-slate-400">No scholarships published yet.</p>
                 </div>
               ) : (
                 lists[drawer].map((s, idx) => (
-                  <div key={idx} className="rounded-xl border border-slate-100 bg-white p-4 hover:border-slate-200 hover:bg-slate-50/60 transition-colors">
-                    <div className="flex items-start justify-between gap-3 mb-1.5">
-                      <p className="text-sm font-semibold text-slate-800 leading-snug">{s.name || "—"}</p>
+                  <div
+                    key={idx}
+                    className="rounded-xl border border-slate-100 bg-slate-50/60 p-4 hover:border-orange-200 hover:bg-orange-50/30 transition-colors"
+                  >
+                    {/* Name — always full width */}
+                    <p className="text-sm font-semibold text-slate-800 leading-snug mb-1.5">
+                      {s.name || "—"}
+                    </p>
+                    {/* Type tag + coverage badge on same row */}
+                    <div className="flex flex-wrap items-center gap-2 mb-2">
+                      {s.type && (
+                        <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
+                          {s.type}
+                        </span>
+                      )}
                       {s.coverage && (
-                        <span className="flex-shrink-0 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-orange-50 border border-orange-200 text-orange-700">
+                        <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-orange-50 border border-orange-200 text-orange-700 leading-snug">
                           {s.coverage}
                         </span>
                       )}
                     </div>
-                    {s.type && (
-                      <p className="text-xs uppercase tracking-wide text-slate-400 mb-1.5">{s.type}</p>
-                    )}
+                    {/* Criteria */}
                     {s.criteria && (
-                      <p className="text-sm text-slate-600 leading-relaxed">{s.criteria}</p>
+                      <p className="text-xs text-slate-600 leading-relaxed">{s.criteria}</p>
                     )}
                   </div>
                 ))
               )}
+            </div>
+
+            {/* Modal footer */}
+            <div className="px-5 py-3 border-t border-slate-100 shrink-0 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setDrawer(null)}
+                className="px-4 py-2 text-sm font-semibold rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 active:scale-95 transition-all"
+              >
+                Close
+              </button>
             </div>
           </div>
         </div>
@@ -817,7 +843,6 @@ function ScholarshipsSection({ campuses }) {
     </div>
   );
 }
-
 function FacilitiesSection({ campuses }) {
   const TOP_BORDER = ["border-t-[3px] border-t-orange-500", "border-t-[3px] border-t-slate-500", "border-t-[3px] border-t-emerald-500"];
 
@@ -1646,7 +1671,6 @@ export default function CompareCampusesPage() {
             campuses={campuses}
             userCoords={userCoords}
             locationError={locationError}
-            requestLocation={requestLocation}
             onOpenMap={() => setShowMapPicker(true)}
           />
         </Section>

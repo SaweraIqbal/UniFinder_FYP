@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { normalizeEmail } from "./emailValidation.js";
+import { normalizeEmail } from "../../../../server/shared/email/emailValidation.js";
 
 test("normalizes valid addresses independent of letter case and whitespace", () => {
   assert.equal(normalizeEmail("  Student.Name+tag@GMAIL.COM "), "student.name+tag@gmail.com");

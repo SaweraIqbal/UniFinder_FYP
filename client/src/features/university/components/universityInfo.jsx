@@ -52,8 +52,8 @@ export default function UniversityInfo({ university }) {
             </p>
 
             <div
-              className="overflow-hidden transition-all duration-400 ease-in-out"
-              style={{ maxHeight: expanded ? "200px" : "0px" }}
+              className="overflow-hidden transition-all duration-300 ease-in-out"
+              style={{ maxHeight: expanded ? "1000px" : "0px" }}
               aria-hidden={!expanded}
             >
               <p className="text-[14.5px] leading-relaxed text-slate-500 mt-3 text-justify">
@@ -61,30 +61,32 @@ export default function UniversityInfo({ university }) {
               </p>
             </div>
 
-            <button
-              onClick={() => setExpanded((v) => !v)}
-              aria-expanded={expanded}
-              className="
+            {moreText && (
+              <button
+                onClick={() => setExpanded((v) => !v)}
+                aria-expanded={expanded}
+                className="
                 mt-5 inline-flex items-center gap-1.5
                 text-sm font-semibold text-orange-500
                 hover:gap-3 transition-all duration-200
                 focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-400
                 focus-visible:ring-offset-2 rounded bg-transparent border-0 cursor-pointer p-0
               "
-            >
-              {expanded ? "Read Less" : "Read More"}
-              <ChevronRight
-                size={14}
-                strokeWidth={2.5}
-                aria-hidden="true"
-                style={{
-                  transform: expanded
-                    ? "rotate(180deg) translateX(-2px)"
-                    : "none",
-                  transition: "transform 0.3s ease",
-                }}
-              />
-            </button>
+              >
+                {expanded ? "Read Less" : "Read More"}
+                <ChevronRight
+                  size={14}
+                  strokeWidth={2.5}
+                  aria-hidden="true"
+                  style={{
+                    transform: expanded
+                      ? "rotate(180deg) translateX(-2px)"
+                      : "none",
+                    transition: "transform 0.3s ease",
+                  }}
+                />
+              </button>
+            )}
           </div>
 
           <div

@@ -47,6 +47,11 @@ export default function GallerySection() {
     load();
   }, [load]);
 
+  useEffect(() => {
+    if (!preview) return;
+    return () => URL.revokeObjectURL(preview);
+  }, [preview]);
+
   const pickFile = (selected) => {
     if (!selected) return;
     if (!["image/png", "image/jpeg", "image/webp"].includes(selected.type)) {

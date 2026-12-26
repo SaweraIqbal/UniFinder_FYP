@@ -96,6 +96,16 @@ export default function AdmissionPreferencesSection({ onSaved, onEditChange }) {
 
   // Preferences are always "complete" (all optional)
   const isComplete = Boolean(prefs);
+  const handleCancel = () => {
+    setForm({
+      preferred_programs: prefs?.preferred_programs || [],
+      preferred_cities: prefs?.preferred_cities || [],
+      study_mode: prefs?.study_mode || "",
+      hostel_needed: Boolean(prefs?.hostel_needed),
+      programInput: "",
+    });
+    setIsEditing(false);
+  };
 
   return (
     <SectionCard
@@ -108,7 +118,7 @@ export default function AdmissionPreferencesSection({ onSaved, onEditChange }) {
       savedOk={savedOk}
       onEdit={() => setIsEditing(true)}
       onSave={handleSave}
-      onCancel={() => setIsEditing(false)}
+      onCancel={handleCancel}
       onEditChange={onEditChange}
     >
       {isEditing ? (

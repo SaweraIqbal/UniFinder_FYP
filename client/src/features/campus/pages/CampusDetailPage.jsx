@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import {
   ArrowLeft,
@@ -112,6 +112,15 @@ const IconLocation = () => <MapPin size={15} color="#F97316" />;
 const IconExternalLink = () => <ExternalLink size={12} />;
 const IconArrowRight = () => <ArrowRight size={14} strokeWidth={2.5} />;
 const IconX = () => <X size={20} />;
+
+function FallbackImage({ label }) {
+  return (
+    <div className="w-full h-full flex flex-col items-center justify-center bg-gray-100 text-gray-400 rounded-xl">
+      <ImageIcon size={28} strokeWidth={1.5} className="mb-1 opacity-50" />
+      <span className="text-[10px] font-medium">{label}</span>
+    </div>
+  );
+}
 
 function HeroSection({ campus, heroImage, onBack }) {
   const bannerRef = useRef(null);
@@ -362,26 +371,26 @@ function GalleryModal({ images, onClose }) {
   const [closing, setClosing] = useState(false);
   const [lbClosing, setLbClosing] = useState(false);
   const validImages = images.filter((_, i) => !errored[i]);
-  const handleClose = () => {
+  const handleClose = useCallback(() => {
     setClosing(true);
     setTimeout(() => onClose(), 280);
-  };
+  }, [onClose]);
   const openLightbox = (i) => {
     setLbClosing(false);
     setLightboxIndex(i);
   };
-  const closeLightbox = () => {
+  const closeLightbox = useCallback(() => {
     setLbClosing(true);
     setTimeout(() => setLightboxIndex(null), 250);
-  };
-  const goPrev = () => {
+  }, []);
+  const goPrev = useCallback(() => {
     setLbClosing(false);
     setLightboxIndex((i) => (i > 0 ? i - 1 : images.length - 1));
-  };
-  const goNext = () => {
+  }, [images.length]);
+  const goNext = useCallback(() => {
     setLbClosing(false);
     setLightboxIndex((i) => (i < images.length - 1 ? i + 1 : 0));
-  };
+  }, [images.length]);
   useEffect(() => {
     const handleKey = (e) => {
       if (lightboxIndex !== null) {
@@ -398,14 +407,7 @@ function GalleryModal({ images, onClose }) {
       document.removeEventListener("keydown", handleKey);
       document.body.style.overflow = "";
     };
-  }, [lightboxIndex]);
-
-  const FallbackImage = ({ label }) => (
-    <div className="w-full h-full flex flex-col items-center justify-center bg-gray-100 text-gray-400 rounded-xl">
-      <ImageIcon size={28} strokeWidth={1.5} className="mb-1 opacity-50" />
-      <span className="text-[10px] font-medium">{label}</span>
-    </div>
-  );
+  }, [lightboxIndex, goPrev, goNext, closeLightbox, handleClose]);
 
   return (
     <div
@@ -600,7 +602,7 @@ function ExpandableText({ text }) {
   );
 }
 
-function OverviewTab({ campus, heroImage }) {
+function OverviewTab({ campus }) {
   const [ref, v] = useReveal();
   const [showGallery, setShowGallery] = useState(false);
   const email = campus.email;
@@ -611,7 +613,6 @@ function OverviewTab({ campus, heroImage }) {
     campus.lat && campus.lng
       ? `https://www.google.com/maps?q=${campus.lat},${campus.lng}`
       : `https://www.google.com/maps/search/${encodeURIComponent(campus.name)}`;
-  const established = campus.established;
   const galleryImages = (campus.images || [])
     .map((image) => mediaUrl(image.image_url))
     .filter(Boolean);
@@ -955,6 +956,7 @@ export default function CampusDetailPage() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const id = params.get("id");
+  const requestedTab = params.get("tab") === "societies" ? "societies" : "overview";
   const [campus,    setCampus]    = useState(null);
   const [loading,   setLoading]   = useState(true);
   const [apiError,  setApiError]  = useState(false);
@@ -969,8 +971,7 @@ export default function CampusDetailPage() {
       return;
     }
 
-    // Bug 7 fix: reset tab to overview whenever the campus id changes
-    setActiveTab("overview");
+    setActiveTab(requestedTab);
 
     let active = true;
     let latestRequest = 0;
@@ -1018,7 +1019,7 @@ export default function CampusDetailPage() {
       window.removeEventListener("focus", refreshWhenVisible);
       document.removeEventListener("visibilitychange", refreshWhenVisible);
     };
-  }, [id]);
+  }, [id, requestedTab]);
 
   if (loading) {
     return (
@@ -1084,7 +1085,7 @@ export default function CampusDetailPage() {
   const renderTab = () => {
     switch (activeTab) {
       case "overview":
-        return <OverviewTab campus={campus} heroImage={heroImage} />;
+        return <OverviewTab campus={campus} />;
       case "programs":
         return <ProgramsOffered programs={campus.programs || []} />;
       case "admission-procedure":

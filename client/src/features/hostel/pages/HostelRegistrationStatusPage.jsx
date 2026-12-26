@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+﻿import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { API, authHeaders } from "../../../shared/api/client";
 import { useAuth } from "../../auth/AuthContext";
@@ -19,6 +19,7 @@ export default function HostelRegistrationStatusPage() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const redirected = useRef(false);
+  const redirectTimer = useRef(null);
 
   const loadStatus = useCallback(async () => {
     try {
@@ -35,7 +36,8 @@ export default function HostelRegistrationStatusPage() {
 
       if (current?.status === "approved" && !redirected.current) {
         redirected.current = true;
-        setTimeout(() => {
+        redirectTimer.current = setTimeout(() => {
+          redirectTimer.current = null;
           logout();
           sessionStorage.removeItem("token");
           navigate("/login", {
@@ -52,7 +54,10 @@ export default function HostelRegistrationStatusPage() {
   useEffect(() => {
     loadStatus();
     const interval = setInterval(loadStatus, 5000);
-    return () => clearInterval(interval);
+    return () => {
+      clearInterval(interval);
+      if (redirectTimer.current) clearTimeout(redirectTimer.current);
+    };
   }, [loadStatus]);
 
   const resubmit = async () => {
@@ -81,7 +86,7 @@ export default function HostelRegistrationStatusPage() {
       ? "rejected"
       : "pending";
   const theme = STATUS_STYLES[status];
-  const isCampusHostel = hostel?.hostel_type === "university";
+  const isCampusHostel = hostel?.hostel_type === "campus" || hostel?.hostel_type === "university";
   const campusName = hostel?.campus_name || "your selected campus";
 
   const title = status === "approved"
@@ -126,7 +131,7 @@ export default function HostelRegistrationStatusPage() {
 
         {status === "pending" && (
           <p className="mt-5 text-xs text-slate-500">
-            You can still complete your hostel profile, rooms and photos. This page refreshes automatically after the review.
+            Your profile, rooms and photos unlock after approval. This page refreshes automatically after the review.
           </p>
         )}
 
@@ -137,7 +142,7 @@ export default function HostelRegistrationStatusPage() {
             <button
               disabled
               title="Available after your hostel is approved"
-              className="rounded-xl bg-[#ff6a00] px-5 py-2.5 text-sm font-semibold text-white opacity-40 cursor-not-allowed"
+              className="rounded-xl bg-orange-500 px-5 py-2.5 text-sm font-semibold text-white opacity-40 cursor-not-allowed"
             >
               Complete hostel details
             </button>
@@ -154,7 +159,7 @@ export default function HostelRegistrationStatusPage() {
           {hasDashboard && (
             <button
               onClick={() => navigate("/hostel/dashboard", { replace: true })}
-              className="rounded-xl bg-[#ff6a00] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#e65f00]"
+              className="rounded-xl bg-orange-500 px-5 py-2.5 text-sm font-semibold text-white hover:bg-orange-600"
             >
               Back to dashboard
             </button>

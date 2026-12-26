@@ -3,9 +3,10 @@ import { Buffer } from "node:buffer";
 import fs from "fs/promises";
 import path from "path";
 import db from "../../../shared/db.js";
-import { UPLOADS_DIR } from "../../../shared/paths.js";
+import { UPLOADS_DIR, PRIVATE_UPLOADS_DIR, resolveStoredFile } from "../../../shared/paths.js";
 const promiseDb = db.promise();
-const uploadRoot = path.join(UPLOADS_DIR, "hostels");
+const publicUploadRoot = path.join(UPLOADS_DIR, "hostels");
+const privateUploadRoot = path.join(PRIVATE_UPLOADS_DIR, "hostels");
 
 const query = (sql, params = []) =>
   new Promise((resolve, reject) => {
@@ -32,8 +33,8 @@ const checkOwner = async (req, res) => {
     return false;
   }
 
-  const expectedType = req.user.role === "campus_hostel" ? "university" : "private";
-  if (rows[0].hostel_type !== expectedType) {
+  const expectedTypes = req.user.role === "campus_hostel" ? ["university", "campus"] : ["private"];
+  if (!expectedTypes.includes(rows[0].hostel_type)) {
     res.status(403).json({ message: "This hostel does not belong to your account type." });
     return false;
   }
@@ -50,11 +51,15 @@ const removeFile = async (filePath) => {
   }
 };
 
-const storedFile = (filename) => {
+const storedFile = (folder, filename) => {
+  if (!["photos", "documents"].includes(folder)) {
+    return null;
+  }
   if (!/^[a-f0-9-]{36}\.(jpg|jpeg|png|webp|pdf)$/i.test(filename)) {
     return null;
   }
-  return path.join(uploadRoot, filename);
+  const root = folder === "documents" ? privateUploadRoot : publicUploadRoot;
+  return path.join(root, folder, filename);
 };
 
 const validateFileBytes = async (file) => {
@@ -448,7 +453,7 @@ export const deletePhoto = async (req, res) => {
     );
 
     const filename = path.basename(rows[0].image_url);
-    const filePath = storedFile(filename);
+    const filePath = storedFile("photos", filename);
     if (filePath) await removeFile(filePath);
 
     return res.json({ message: "Photo deleted successfully" });
@@ -495,7 +500,7 @@ export const addDocument = async (req, res) => {
     }
 
     const id = uuidv4();
-    const filePath = `/uploads/hostels/${req.file.filename}`;
+    const filePath = req.file.path;
 
     await query(
       `INSERT INTO hostel_documents
@@ -536,6 +541,47 @@ export const getDocuments = async (req, res) => {
   }
 };
 
+export const downloadDocument = async (req, res) => {
+  try {
+    const [hostel] = await query(
+      "SELECT id, owner_uid, hostel_type FROM hostels WHERE id = ? LIMIT 1",
+      [req.params.id]
+    );
+    if (!hostel) {
+      return res.status(404).json({ message: "Hostel not found" });
+    }
+
+    if (req.user.role !== "admin") {
+      if (String(hostel.owner_uid) !== String(req.user.id)) {
+        return res.status(403).json({ message: "Forbidden" });
+      }
+      const expectedTypes = req.user.role === "campus_hostel" ? ["university", "campus"] : ["private"];
+      if (!expectedTypes.includes(hostel.hostel_type)) {
+        return res.status(403).json({ message: "This hostel does not belong to your account type." });
+      }
+    }
+
+    const rows = await query(
+      `SELECT file_path, original_name FROM hostel_documents
+       WHERE id = ? AND hostel_id = ? LIMIT 1`,
+      [req.params.documentId, req.params.id]
+    );
+    if (!rows.length) {
+      return res.status(404).json({ message: "Document not found" });
+    }
+
+    const docsDir = path.join(privateUploadRoot, "documents");
+    const filePath = resolveStoredFile(rows[0].file_path, docsDir);
+    if (!filePath) {
+      return res.status(404).json({ message: "Document file not found" });
+    }
+    const safeName = path.basename(rows[0].original_name || "hostel-document");
+    return res.download(filePath, safeName);
+  } catch (err) {
+    return serverError(res, err);
+  }
+};
+
 export const deleteDocument = async (req, res) => {
   try {
     if (!(await checkOwner(req, res))) return;
@@ -559,7 +605,7 @@ export const deleteDocument = async (req, res) => {
     );
 
     const filename = path.basename(rows[0].file_path);
-    const filePath = storedFile(filename);
+    const filePath = storedFile("documents", filename);
     if (filePath) await removeFile(filePath);
 
     return res.json({

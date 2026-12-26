@@ -119,12 +119,12 @@ const validateHostel = (data) => {
     return "Valid hostel name is required";
   }
 
-  if (!["private", "university"].includes(data.hostel_type)) {
+  if (!["private", "campus"].includes(data.hostel_type)) {
     return "Invalid hostel type";
   }
 
-  if (data.hostel_type === "university" && !data.campus_id) {
-    return "Campus is required for university hostel";
+  if (data.hostel_type === "campus" && !data.campus_id) {
+    return "Campus is required for campus hostel";
   }
 
   if (data.address != null && typeof data.address !== "string") {
@@ -257,7 +257,7 @@ export const registerHostel = async (req, res) => {
         hostelId,
         req.user.id,
         name.trim(),
-        campusHostel ? "university" : "private",
+        campusHostel ? "campus" : "private",
         campusHostel ? campus_id : null,
         campusHostel ? campusAddress : address.trim(),
         latitude,
@@ -327,7 +327,7 @@ export const getHostelReviewQueue = async (req, res) => {
        LEFT JOIN hostel_listing_details d ON d.hostel_id = h.id
        LEFT JOIN campuses c ON c.id = h.campus_id
        WHERE ${isCampusReviewer
-         ? "h.hostel_type = 'university' AND h.status IN ('pending_campus', 'pending_admin', 'approved', 'rejected') AND c.campus_admin_uid = ?"
+         ? "h.hostel_type = 'campus' AND h.status IN ('pending_campus', 'pending_admin', 'approved', 'rejected') AND c.campus_admin_uid = ?"
          : "h.status IN ('pending_admin', 'approved', 'rejected')"}
        ORDER BY h.created_at ASC`,
       isCampusReviewer ? [req.user.id] : []
@@ -397,7 +397,10 @@ export const reviewHostelRegistration = async (req, res) => {
     );
     const hostel = rows[0];
     const expectedStatus = isCampusReviewer ? "pending_campus" : "pending_admin";
-    const campusMismatch = isCampusReviewer && hostel?.hostel_type !== "university";
+    const campusMismatch =
+      isCampusReviewer &&
+      hostel?.hostel_type !== "campus" &&
+      hostel?.hostel_type !== "university";
     if (!hostel || campusMismatch || hostel.status !== expectedStatus) {
       return res.status(404).json({ message: "Pending hostel review request not found." });
     }
@@ -469,7 +472,7 @@ export const resubmitHostelRegistration = async (req, res) => {
       return res.status(409).json({ message: "Only a rejected hostel registration can be resubmitted." });
     }
 
-    const nextStatus = hostel.hostel_type === "university" ? "pending_campus" : "pending_admin";
+    const nextStatus = hostel.hostel_type === "campus" ? "pending_campus" : "pending_admin";
     await query("UPDATE hostels SET status = ? WHERE id = ?", [nextStatus, hostel.id]);
     await query(
       "UPDATE hostel_documents SET verification_status = 'pending' WHERE hostel_id = ?",
@@ -495,8 +498,8 @@ export const downloadHostelReviewDocument = async (req, res) => {
       `SELECT h.id FROM hostels h
        LEFT JOIN campuses c ON c.id = h.campus_id
        WHERE h.id = ? ${isCampusReviewer
-         ? "AND h.hostel_type = 'university' AND h.status IN ('pending_campus', 'approved', 'rejected') AND c.campus_admin_uid = ?"
-         : "AND h.hostel_type = 'private' AND h.status IN ('pending_admin', 'approved', 'rejected')"}
+         ? "AND h.hostel_type = 'campus' AND h.status IN ('pending_campus', 'approved', 'rejected') AND c.campus_admin_uid = ?"
+         : "AND h.hostel_type IN ('private', 'campus') AND h.status IN ('pending_admin', 'approved', 'rejected')"}
        LIMIT 1`,
       isCampusReviewer ? [req.params.id, req.user.id] : [req.params.id]
     );
@@ -537,8 +540,8 @@ const checkCampus = async (campusId) => {
 
 const ownedByRole = (hostel, role) => {
   if (role === "campus_hostel") {
-    // Accept "university" (current) and "campus" (legacy rows)
-    return hostel?.hostel_type === "university" || hostel?.hostel_type === "campus";
+    // Accept "campus" (current) and "university" (legacy rows written before migration)
+    return hostel?.hostel_type === "campus" || hostel?.hostel_type === "university";
   }
   return hostel?.hostel_type === "private";
 };
@@ -546,6 +549,7 @@ const ownedByRole = (hostel, role) => {
 export const createHostel = async (req, res) => {
   try {
     const data = req.body || {};
+
     const error = validateHostel(data);
 
     if (error) {
@@ -554,7 +558,7 @@ export const createHostel = async (req, res) => {
 
     const campusId = data.campus_id || null;
 
-    if (data.hostel_type !== (req.user.role === "campus_hostel" ? "university" : "private")) {      return res.status(403).json({ message: "Hostel category does not match this account." });
+    if (data.hostel_type !== (req.user.role === "campus_hostel" ? "campus" : "private")) {      return res.status(403).json({ message: "Hostel category does not match this account." });
     }
 
     if (!(await checkCampus(campusId))) {
@@ -688,28 +692,67 @@ export const getPublicHostels = async (req, res) => {
           bundle.photos[0] ||
           null;
 
+        // ── Flatten mess fields for client-side filtering ──────────────
+        const listingFees   = parseJsonValue(bundle.listing?.additional_fees, {});
+        const listingSec    = parseJsonValue(listingFees?.security, {});
+        const listingMessDet = parseJsonValue(bundle.listing?.mess_details, {});
+        const listingMess   = parseJsonValue(listingMessDet?.mess, {});
+
+        // ── Full amenity list with charge flags for "included only" filter ─
+        const listingAmenities = parseJsonValue(bundle.listing?.amenities, {});
+        const inRoomItems  = Array.isArray(listingAmenities?.inRoom?.items)
+          ? listingAmenities.inRoom.items : [];
+        const facilityItems = Array.isArray(listingAmenities?.facilities)
+          ? listingAmenities.facilities : [];
+        const amenitiesFull = [...inRoomItems, ...facilityItems]
+          .map((item) =>
+            typeof item === "string"
+              ? { name: item, amount: "" }
+              : { name: item?.name ?? "", amount: item?.amount ?? "" }
+          )
+          .filter((x) => x.name.trim());
+
+        // Normalise: DB stores "university" for registered campus hostels;
+        // expose a uniform "campus" value to all public consumers.
+        const publicType = hostel.hostel_type === "university" ? "campus" : hostel.hostel_type;
         return {
           id: hostel.id,
           name: hostel.name,
-          hostel_type: hostel.hostel_type,
-          type_label:
-            hostel.hostel_type === "university"
-              ? "Campus Hostel"
-              : "Private Hostel",
+          hostel_type: publicType,
+          type_label: publicType === "campus" ? "Campus Hostel" : "Private Hostel",
           gender: bundle.listing?.gender || null,
           campus_name: hostel.campus_name || null,
           location:
-            hostel.hostel_type === "university"
+            publicType === "campus"
               ? hostel.campus_name || hostel.address
               : hostel.address,
           nearby_distance: hostel.nearby_distance || null,
-          rent_min: completion.counts.rentMin,
+          lat: hostel.lat ?? null,
+          lng: hostel.lng ?? null,
+          campus_id: hostel.campus_id ?? null,
+          city: hostel.city || hostel.campus_city || null,
           rent_max: completion.counts.rentMax,
           rooms_count: completion.counts.roomsCount,
           seats_available: completion.counts.seatsAvailable,
           photos_count: completion.counts.photosCount,
+          // Distinct room types available — used by client room-type filter
+          room_types: [...new Set(bundle.rooms.map((r) => r.room_type).filter(Boolean))],
           amenities: listingAmenityNames(bundle.listing),
+          amenities_full: amenitiesFull,
           cover_photo: cover?.image_url || null,
+          // Flat filter fields — all previously missing from card response
+          // mess_available is three-state:
+          //   true  = owner explicitly enabled mess
+          //   false = owner explicitly disabled mess
+          //   null  = no listing saved yet (unknown — do not exclude either way)
+          mess_available:  listingMess.available === true  ? true
+                         : listingMess.available === false ? false
+                         : null,
+          // Coerce string money values safely; preserve missing data as null
+          // (never default to 0 — 0 would exclude these hostels from "max ≤ X" filters)
+          mess_charges:    listingMess.charges    != null ? (Number(listingMess.charges) || null)  : null,
+          mess_frequency:  listingMess.frequency  || null,   // "one"|"two"|"three"
+          security_fee:    listingSec.fee         != null ? (Number(listingSec.fee)     || null)  : null,
         };
       })
       .filter(Boolean);
@@ -746,7 +789,8 @@ export const getPublicHostels = async (req, res) => {
       return {
         id: hostel.id,
         name: hostel.name,
-        hostel_type: "university",
+        // Uniform public type — matches the value emitted for registered campus hostels
+        hostel_type: "campus",
         type_label: "Campus Hostel",
         gender: hostel.gender ? String(hostel.gender).toLowerCase() : null,
         campus_name: hostel.campus_name || null,
@@ -754,15 +798,39 @@ export const getPublicHostels = async (req, res) => {
         nearby_distance:
           hostel.walk_dist ||
           (hostel.distance_km != null ? `${Number(hostel.distance_km)} km from campus` : null),
-        rent_min: Number.isFinite(rentMin) ? rentMin : null,
+        // 0 is falsy-treated as "no data" — only store if actually positive
+        rent_min: (Number.isFinite(rentMin) && rentMin > 0) ? rentMin : null,
         rent_max: null,
         rooms_count: Number(hostel.rooms || 0),
-        seats_available: 0,
+        // campus_hostels table stores no live seat inventory — use null not 0
+        seats_available: null,
+        // Extract room types from rooms_detail JSON if present
+        room_types: (() => {
+          const detail = parseJsonValue(hostel.rooms_detail, []);
+          if (!Array.isArray(detail) || !detail.length) return [];
+          return [...new Set(detail.map((r) => r.type || r.room_type || r.name).filter(Boolean))];
+        })(),
         photos_count: photos.length,
         amenities: (Array.isArray(amenities) ? amenities : [])
           .map((item) => (typeof item === "string" ? item : item?.name))
           .filter(Boolean),
+        amenities_full: (Array.isArray(amenities) ? amenities : [])
+          .map((item) =>
+            typeof item === "string"
+              ? { name: item, amount: "" }
+              : { name: item?.name ?? "", amount: item?.amount ?? "" }
+          )
+          .filter((x) => x.name),
         cover_photo: photos[0]?.image_url || hostel.campus_cover || null,
+        lat: hostel.latitude != null ? Number(hostel.latitude) : null,
+        lng: hostel.longitude != null ? Number(hostel.longitude) : null,
+        campus_id: hostel.campus_id ?? null,
+        city: hostel.campus_city || null,
+        // campus_hostels has no mess_details / additional_fees columns
+        mess_available:  null,
+        mess_charges:    null,
+        mess_frequency:  null,
+        security_fee:    null,
       };
     });
 
@@ -812,10 +880,12 @@ export const getPublicHostelById = async (req, res) => {
           id: hostel.id,
           source: "registered",
           name: hostel.name,
-          hostelType: hostel.hostel_type,
-          isCampus: hostel.hostel_type === "university",
+          hostelType: hostel.hostel_type === "university" ? "campus" : hostel.hostel_type,
+          isCampus: hostel.hostel_type === "university" || hostel.hostel_type === "campus",
           typeLabel:
-            hostel.hostel_type === "university" ? "Campus Hostel" : "Private Hostel",
+            (hostel.hostel_type === "university" || hostel.hostel_type === "campus")
+              ? "Campus Hostel"
+              : "Private Hostel",
           gender: listing.gender || null,
           campusName: hostel.campus_name || null,
           campusCity: hostel.campus_city || null,
@@ -908,7 +978,7 @@ export const getPublicHostelById = async (req, res) => {
         id: hostel.id,
         source: "campus",
         name: hostel.name,
-        hostelType: "university",
+        hostelType: "campus",
         isCampus: true,
         typeLabel: "Campus Hostel",
         gender: hostel.gender ? String(hostel.gender).toLowerCase() : null,
@@ -1024,6 +1094,10 @@ export const updateHostel = async (req, res) => {
       lng: existing.lng,
       ...body,
     };
+
+    if (!ownedByRole(data, req.user.role)) {
+      return res.status(403).json({ message: "This hostel does not belong to your account type." });
+    }
 
     const error = validateHostel(data);
 

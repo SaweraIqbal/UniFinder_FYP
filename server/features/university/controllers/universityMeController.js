@@ -626,7 +626,8 @@ export const deleteMyGalleryImage = async (req, res) => {
     const rel = url.replace(/^\/?uploads\//, "");
     if (rel && !rel.includes("..")) {
       const filePath = path.resolve(UPLOADS_DIR, rel);
-      if (filePath.startsWith(path.resolve(UPLOADS_DIR))) {
+      const uploadRoot = path.resolve(UPLOADS_DIR) + path.sep;
+      if (filePath.startsWith(uploadRoot)) {
         fsp.unlink(filePath).catch(() => {});
       }
     }

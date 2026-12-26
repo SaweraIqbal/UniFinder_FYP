@@ -3,6 +3,14 @@ import db from "../../../shared/db.js";
 const q = (sql, vals = []) =>
   new Promise((res, rej) => db.query(sql, vals, (e, r) => (e ? rej(e) : res(r))));
 
+const isCampusOwner = async (campusId, userId) => {
+  const rows = await q(
+    "SELECT id FROM campuses WHERE id = ? AND campus_admin_uid = ? LIMIT 1",
+    [campusId, userId]
+  );
+  return rows.length > 0;
+};
+
 const safe = (v) => {
   if (!v) return null;
   if (typeof v === "object") return v;
@@ -11,6 +19,9 @@ const safe = (v) => {
 
 export const getFacilities = async (req, res) => {
   try {
+    if (!(await isCampusOwner(req.params.campusId, req.user.id))) {
+      return res.status(403).json({ message: "You can only access facilities for your own campus." });
+    }
     const rows = await q(
       "SELECT * FROM campus_facilities WHERE campus_id=?",
       [req.params.campusId]
@@ -24,7 +35,8 @@ export const getFacilities = async (req, res) => {
       transport_routes:  safe(row.transport_routes)  || [],
     });
   } catch (e) {
-    return res.status(500).json({ message: "DB error", error: e.message });
+    console.error("getFacilities DB error:", e.message);
+    return res.status(500).json({ message: "DB error" });
   }
 };
 
@@ -39,6 +51,9 @@ export const saveFacilities = async (req, res) => {
   const routesJson    = JSON.stringify(Array.isArray(transport_routes) ? transport_routes : []);
 
   try {
+    if (!(await isCampusOwner(campusId, req.user.id))) {
+      return res.status(403).json({ message: "You can only manage facilities for your own campus." });
+    }
     await q(
       `INSERT INTO campus_facilities
          (campus_id, selected_ids, transport_routes, transport_fee,
@@ -59,6 +74,7 @@ export const saveFacilities = async (req, res) => {
     );
     return res.json({ message: "Facilities saved" });
   } catch (e) {
-    return res.status(500).json({ message: "DB error", error: e.message });
+    console.error("saveFacilities DB error:", e.message);
+    return res.status(500).json({ message: "DB error" });
   }
 };

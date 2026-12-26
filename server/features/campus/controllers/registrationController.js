@@ -14,11 +14,36 @@
  */
 import db, { createTransactionConnection } from "../../../shared/db.js";
 import { sendEmail } from "../../../shared/email/emailService.js";
+import fs from "node:fs/promises";
+import path from "node:path";
+import { PRIVATE_UPLOADS_DIR, resolveStoredFile } from "../../../shared/paths.js";
+
+const CAMPUS_REG_DOCS_DIR = path.join(PRIVATE_UPLOADS_DIR, "campus-registrations");
 
 const query = (sql, values = []) =>
   new Promise((resolve, reject) =>
     db.query(sql, values, (err, rows) => (err ? reject(err) : resolve(rows)))
   );
+
+const escapeHtml = (value) =>
+  String(value ?? "").replace(/[&<>"']/g, (character) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;",
+  })[character]);
+
+const removeUploadedFile = async (file) => {
+  if (!file?.path) return;
+  try {
+    await fs.unlink(file.path);
+  } catch (error) {
+    if (error.code !== "ENOENT") {
+      console.error("Campus registration upload cleanup failed:", error.message);
+    }
+  }
+};
 
 const CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
 const genPublicId = () => {
@@ -36,7 +61,7 @@ const getUserInfo = async (userId) => {
 };
 
 const normalisePhone = (raw) => {
-  if (!raw) return null;
+  if (typeof raw !== "string" || !raw) return null;
   const s = raw.replace(/[\s\-()]/g, "");
   if (/^03\d{9}$/.test(s))    return "+92" + s.slice(1);
   if (/^\+923\d{9}$/.test(s)) return s;
@@ -134,24 +159,23 @@ export const submitRegistration = async (req, res) => {
   ];
 
   if (!universityId) errors.universityId = "Please select a university.";
-  if (!CAMPUS_TYPES.includes(campusType))
+  if (typeof campusType !== "string" || !CAMPUS_TYPES.includes(campusType))
     errors.campusType = "Invalid campus type.";
-  if (!officialName?.trim() || officialName.trim().length < 3)
+  if (typeof officialName !== "string" || officialName.trim().length < 3)
     errors.officialName = "Must be at least 3 characters.";
   if (!province) errors.province = "Province is required.";
-  if (!city?.trim()) errors.city = "City is required.";
-  if (!registrantName?.trim() || registrantName.trim().length < 3)
+  if (typeof city !== "string" || !city.trim()) errors.city = "City is required.";
+  if (typeof registrantName !== "string" || registrantName.trim().length < 3)
     errors.registrantName = "Must be at least 3 characters.";
-  if (!DESIGNATIONS.includes(designation))
+  if (typeof designation !== "string" || !DESIGNATIONS.includes(designation))
     errors.designation = "Please select a valid designation.";
 
   const canonPhone = normalisePhone(phone);
   if (!canonPhone) errors.phone = "Enter a valid contact number.";
 
-  if (
-    officialEmail?.trim() &&
-    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(officialEmail.trim())
-  ) {
+  if (officialEmail != null && typeof officialEmail !== "string") {
+    errors.officialEmail = "Enter a valid email address.";
+  } else if (officialEmail?.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(officialEmail.trim())) {
     errors.officialEmail = "Enter a valid email address.";
   }
 
@@ -160,10 +184,12 @@ export const submitRegistration = async (req, res) => {
   }
 
   if (Object.keys(errors).length) {
+    await removeUploadedFile(req.file);
     return res.status(400).json({ errors });
   }
 
   let connection;
+  let documentSaved = false;
 
   try {
     connection = createTransactionConnection().promise();
@@ -178,6 +204,7 @@ export const submitRegistration = async (req, res) => {
 
     if (!unis.length) {
       await connection.rollback();
+      await removeUploadedFile(req.file);
       return res.status(400).json({
         errors: { universityId: "Invalid or unapproved university." },
       });
@@ -193,6 +220,7 @@ export const submitRegistration = async (req, res) => {
 
     if (dupes.length) {
       await connection.rollback();
+      await removeUploadedFile(req.file);
       return res.status(409).json({
         message: "A campus registration with this name already exists.",
       });
@@ -254,9 +282,13 @@ export const submitRegistration = async (req, res) => {
     );
 
     await connection.commit();
+    documentSaved = true;
 
     const userInfo = await getUserInfo(userId);
     if (userInfo.email) {
+      const safeName = escapeHtml(userInfo.name || "Campus Admin");
+      const safeOfficialName = escapeHtml(officialName.trim());
+      const safePublicId = escapeHtml(publicId);
       sendEmail({
         to: userInfo.email,
         subject: `Campus Registration Submitted (${publicId})`,
@@ -268,9 +300,9 @@ export const submitRegistration = async (req, res) => {
           `You will be notified at each stage of the review.\n\n` +
           `Regards,\nUni Finder Team`,
         html:
-          `<p>Hello ${userInfo.name || "Campus Admin"},</p>` +
-          `<p>Your campus registration for <strong>"${officialName.trim()}"</strong> has been submitted successfully.</p>` +
-          `<p>Reference ID: <strong>${publicId}</strong></p>` +
+          `<p>Hello ${safeName},</p>` +
+          `<p>Your campus registration for <strong>"${safeOfficialName}"</strong> has been submitted successfully.</p>` +
+          `<p>Reference ID: <strong>${safePublicId}</strong></p>` +
           `<p>Your application will be reviewed first by the university admin, then by the Super Admin. You will be notified at each stage of the review.</p>` +
           `<p>Regards,<br>Uni Finder Team</p>`,
       }).catch((e) => console.error("Campus registration submit email failed (non-fatal):", e.message));
@@ -284,6 +316,7 @@ export const submitRegistration = async (req, res) => {
       },
     });
   } catch (error) {
+    if (!documentSaved) await removeUploadedFile(req.file);
     if (connection) {
       try {
         await connection.rollback();
@@ -341,10 +374,14 @@ export const resubmitRegistration = async (req, res) => {
     [id, userId]
   ).catch(() => []);
 
-  if (!rows.length) return res.status(404).json({ message: "Registration not found." });
+  if (!rows.length) {
+    await removeUploadedFile(req.file);
+    return res.status(404).json({ message: "Registration not found." });
+  }
   const reg = rows[0];
 
   if (!["rejected", "resubmission_requested"].includes(reg.status)) {
+    await removeUploadedFile(req.file);
     return res.status(400).json({ message: `Cannot resubmit from status '${reg.status}'.` });
   }
 
@@ -358,22 +395,27 @@ export const resubmitRegistration = async (req, res) => {
   const CAMPUS_TYPES = ["Main Campus","Sub Campus","Regional Campus","City Campus"];
   const DESIGNATIONS = ["Campus Coordinator","Registrar","Deputy Registrar","Director","Other"];
 
-  if (!CAMPUS_TYPES.includes(campusType))                  errors.campusType     = "Invalid campus type.";
-  if (!officialName || officialName.trim().length < 3)     errors.officialName   = "Must be at least 3 characters.";
+  if (typeof campusType !== "string" || !CAMPUS_TYPES.includes(campusType)) errors.campusType = "Invalid campus type.";
+  if (typeof officialName !== "string" || officialName.trim().length < 3)   errors.officialName = "Must be at least 3 characters.";
   if (!province)                                           errors.province       = "Province is required.";
-  if (!city || !city.trim())                               errors.city           = "City is required.";
-  if (!registrantName || registrantName.trim().length < 3) errors.registrantName = "Must be at least 3 characters.";
-  if (!DESIGNATIONS.includes(designation))                 errors.designation    = "Please select a valid designation.";
+  if (typeof city !== "string" || !city.trim())                             errors.city = "City is required.";
+  if (typeof registrantName !== "string" || registrantName.trim().length < 3) errors.registrantName = "Must be at least 3 characters.";
+  if (typeof designation !== "string" || !DESIGNATIONS.includes(designation)) errors.designation = "Please select a valid designation.";
 
   const canonPhone = normalisePhone(phone);
-  if (!phone || !phone.trim())  errors.phone = "Contact number is required.";
-  else if (!canonPhone)         errors.phone = "Enter a valid number: 03XXXXXXXXX or +92 3XX XXXXXXX";
-  if (officialEmail?.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(officialEmail.trim()))
+  if (typeof phone !== "string" || !phone.trim()) errors.phone = "Contact number is required.";
+  else if (!canonPhone) errors.phone = "Enter a valid number: 03XXXXXXXXX or +92 3XX XXXXXXX";
+  if (officialEmail != null && typeof officialEmail !== "string")
+    errors.officialEmail = "Enter a valid email address.";
+  else if (officialEmail?.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(officialEmail.trim()))
     errors.officialEmail = "Enter a valid email address.";
   if (declarationAccepted !== "true" && declarationAccepted !== true)
     errors.declarationAccepted = "You must accept the declaration.";
 
-  if (Object.keys(errors).length) return res.status(400).json({ errors });
+  if (Object.keys(errors).length) {
+    await removeUploadedFile(req.file);
+    return res.status(400).json({ errors });
+  }
 
   let history = [];
   try { history = JSON.parse(reg.history || "[]"); } catch {}
@@ -396,23 +438,31 @@ export const resubmitRegistration = async (req, res) => {
   }
   params.push(id);
 
-  await query(
-    `UPDATE campus_registrations SET
-       campusType=?, officialName=?, province=?, city=?, address=?,
-       lat=?, lng=?,
-       registrantName=?, designation=?, phone=?, officialEmail=?,
-       status='pending',
-       rejection_reason=NULL, rejection_note=NULL, rejection_decidedAt=NULL, rejected_by=NULL,
-       resubmission_requiredDocs=NULL, resubmission_note=NULL, resubmission_requestedAt=NULL,
-       uni_tier1_approved=0, uni_tier1_approved_at=NULL, uni_tier1_approved_by=NULL,
-       history=?
-       ${docClause}
-     WHERE id=?`,
-    params
-  );
+  try {
+    await query(
+      `UPDATE campus_registrations SET
+         campusType=?, officialName=?, province=?, city=?, address=?,
+         lat=?, lng=?,
+         registrantName=?, designation=?, phone=?, officialEmail=?,
+         status='pending',
+         rejection_reason=NULL, rejection_note=NULL, rejection_decidedAt=NULL, rejected_by=NULL,
+         resubmission_requiredDocs=NULL, resubmission_note=NULL, resubmission_requestedAt=NULL,
+         uni_tier1_approved=0, uni_tier1_approved_at=NULL, uni_tier1_approved_by=NULL,
+         history=?
+         ${docClause}
+       WHERE id=?`,
+      params
+    );
+  } catch (error) {
+    await removeUploadedFile(req.file);
+    console.error("resubmitRegistration update failed:", error.message);
+    return res.status(500).json({ message: "Could not resubmit campus registration." });
+  }
 
   const resubmitInfo = await getUserInfo(userId);
   if (resubmitInfo.email) {
+    const safeName = escapeHtml(resubmitInfo.name || "Campus Admin");
+    const safeOfficialName = escapeHtml(officialName.trim());
     sendEmail({
       to: resubmitInfo.email,
       subject: `Campus Registration Resubmitted (${reg.publicId})`,
@@ -421,8 +471,8 @@ export const resubmitRegistration = async (req, res) => {
         `Your campus registration for "${officialName.trim()}" has been resubmitted and is back in the review queue.\n\n` +
         `Regards,\nUni Finder Team`,
       html:
-        `<p>Hello ${resubmitInfo.name || "Campus Admin"},</p>` +
-        `<p>Your campus registration for <strong>"${officialName.trim()}"</strong> has been resubmitted and is back in the review queue.</p>` +
+        `<p>Hello ${safeName},</p>` +
+        `<p>Your campus registration for <strong>"${safeOfficialName}"</strong> has been resubmitted and is back in the review queue.</p>` +
         `<p>Regards,<br>Uni Finder Team</p>`,
     }).catch((e) => console.error("Resubmit email failed (non-fatal):", e.message));
   }
@@ -570,6 +620,8 @@ export const uniUpdateRegistrationStatus = async (req, res) => {
     // Notify campus admin
     const info = await getUserInfo(reg.registrantUserId);
     if (info.email) {
+      const safeName = escapeHtml(info.name || "Campus Admin");
+      const safeOfficialName = escapeHtml(reg.officialName);
       sendEmail({
         to: info.email,
         subject: `Campus Application — University Admin Approved (${reg.publicId})`,
@@ -579,8 +631,8 @@ export const uniUpdateRegistrationStatus = async (req, res) => {
           `It is now awaiting final approval from the Super Admin.\n\n` +
           `Regards,\nUni Finder Team`,
         html:
-          `<p>Hello ${info.name || "Campus Admin"},</p>` +
-          `<p>Your campus application for <strong>"${reg.officialName}"</strong> has been approved by the university admin.</p>` +
+          `<p>Hello ${safeName},</p>` +
+          `<p>Your campus application for <strong>"${safeOfficialName}"</strong> has been approved by the university admin.</p>` +
           `<p>It is now awaiting final approval from the Super Admin.</p>` +
           `<p>Regards,<br>Uni Finder Team</p>`,
       }).catch((e) => console.error("Tier-1 approve email failed (non-fatal):", e.message));
@@ -602,6 +654,10 @@ export const uniUpdateRegistrationStatus = async (req, res) => {
     // Notify campus admin
     const info = await getUserInfo(reg.registrantUserId);
     if (info.email) {
+      const safeName = escapeHtml(info.name || "Campus Admin");
+      const safeOfficialName = escapeHtml(reg.officialName);
+      const safeReason = escapeHtml(reason.trim());
+      const safeNote = escapeHtml(note?.trim() || "");
       sendEmail({
         to: info.email,
         subject: `Campus Application Rejected by University (${reg.publicId})`,
@@ -612,9 +668,9 @@ export const uniUpdateRegistrationStatus = async (req, res) => {
           `Please review the feedback and submit a new application when ready.\n\n` +
           `Regards,\nUni Finder Team`,
         html:
-          `<p>Hello ${info.name || "Campus Admin"},</p>` +
-          `<p>Your campus application for <strong>"${reg.officialName}"</strong> was not approved by the university admin.</p>` +
-          `<p><strong>Reason:</strong> ${reason.trim()}${note ? `<br><strong>Note:</strong> ${note.trim()}` : ""}</p>` +
+          `<p>Hello ${safeName},</p>` +
+          `<p>Your campus application for <strong>"${safeOfficialName}"</strong> was not approved by the university admin.</p>` +
+          `<p><strong>Reason:</strong> ${safeReason}${note ? `<br><strong>Note:</strong> ${safeNote}` : ""}</p>` +
           `<p>Please review the feedback and submit a new application when ready.</p>` +
           `<p>Regards,<br>Uni Finder Team</p>`,
       }).catch((e) => console.error("Tier-1 reject email failed (non-fatal):", e.message));
@@ -639,6 +695,9 @@ export const uniUpdateRegistrationStatus = async (req, res) => {
     const info = await getUserInfo(reg.registrantUserId);
     if (info.email) {
       const docList = docs.map((d) => `• ${d}`).join("\n");
+      const safeName = escapeHtml(info.name || "Campus Admin");
+      const safeOfficialName = escapeHtml(reg.officialName);
+      const safeNote = escapeHtml(note?.trim() || "");
       sendEmail({
         to: info.email,
         subject: `Resubmission Required — Campus Application (${reg.publicId})`,
@@ -650,11 +709,11 @@ export const uniUpdateRegistrationStatus = async (req, res) => {
           `You can resubmit your application from your dashboard.\n\n` +
           `Regards,\nUni Finder Team`,
         html:
-          `<p>Hello ${info.name || "Campus Admin"},</p>` +
-          `<p>The university admin has requested that you resubmit your campus application for <strong>"${reg.officialName}"</strong>.</p>` +
+          `<p>Hello ${safeName},</p>` +
+          `<p>The university admin has requested that you resubmit your campus application for <strong>"${safeOfficialName}"</strong>.</p>` +
           `<p><strong>Please provide the following:</strong></p>` +
-          `<ul>${docs.map((d) => `<li>${d}</li>`).join("")}</ul>` +
-          `${note ? `<p><strong>Additional note:</strong> ${note.trim()}</p>` : ""}` +
+          `<ul>${docs.map((d) => `<li>${escapeHtml(d)}</li>`).join("")}</ul>` +
+          `${note ? `<p><strong>Additional note:</strong> ${safeNote}</p>` : ""}` +
           `<p>You can resubmit your application from your dashboard.</p>` +
           `<p>Regards,<br>Uni Finder Team</p>`,
       }).catch((e) => console.error("Tier-1 resubmission email failed (non-fatal):", e.message));
@@ -761,6 +820,9 @@ export const updateRegistrationStatus = async (req, res) => {
     // Notify campus admin of final approval
     const info = await getUserInfo(reg.registrantUserId);
     if (info.email) {
+      const safeName = escapeHtml(info.name || "Campus Admin");
+      const safeOfficialName = escapeHtml(reg.officialName);
+      const safeClientUrl = escapeHtml(process.env.CLIENT_URL || "http://localhost:5173");
       sendEmail({
         to: info.email,
         subject: `Campus Registration Approved ✅ (${reg.publicId})`,
@@ -771,10 +833,10 @@ export const updateRegistrationStatus = async (req, res) => {
           `Sign in here: ${process.env.CLIENT_URL || "http://localhost:5173"}/login\n\n` +
           `Regards,\nUni Finder Team`,
         html:
-          `<p>Dear ${info.name || "Campus Admin"},</p>` +
-          `<p>Congratulations! Your campus <strong>"${reg.officialName}"</strong> has been fully approved.</p>` +
+          `<p>Dear ${safeName},</p>` +
+          `<p>Congratulations! Your campus <strong>"${safeOfficialName}"</strong> has been fully approved.</p>` +
           `<p>You can now log in and start adding your campus details (history, programs, facilities, photos, hostels).</p>` +
-          `<p><a href="${process.env.CLIENT_URL || "http://localhost:5173"}/login">Sign in here</a></p>` +
+          `<p><a href="${safeClientUrl}/login">Sign in here</a></p>` +
           `<p>Regards,<br>Uni Finder Team</p>`,
       }).catch((e) => console.error("Final approval email failed (non-fatal):", e.message));
     }
@@ -793,6 +855,10 @@ export const updateRegistrationStatus = async (req, res) => {
     // Notify campus admin
     const info = await getUserInfo(reg.registrantUserId);
     if (info.email) {
+      const safeName = escapeHtml(info.name || "Campus Admin");
+      const safeOfficialName = escapeHtml(reg.officialName);
+      const safeReason = escapeHtml(reason.trim());
+      const safeNote = escapeHtml(note?.trim() || "");
       sendEmail({
         to: info.email,
         subject: `Campus Registration Rejected ❌ (${reg.publicId})`,
@@ -803,9 +869,9 @@ export const updateRegistrationStatus = async (req, res) => {
           `Please review the feedback and submit a new application when ready.\n\n` +
           `Regards,\nUni Finder Team`,
         html:
-          `<p>Dear ${info.name || "Campus Admin"},</p>` +
-          `<p>Your campus registration for <strong>"${reg.officialName}"</strong> was not approved.</p>` +
-          `<p><strong>Reason:</strong> ${reason.trim()}${note ? `<br><strong>Note:</strong> ${note.trim()}` : ""}</p>` +
+          `<p>Dear ${safeName},</p>` +
+          `<p>Your campus registration for <strong>"${safeOfficialName}"</strong> was not approved.</p>` +
+          `<p><strong>Reason:</strong> ${safeReason}${note ? `<br><strong>Note:</strong> ${safeNote}` : ""}</p>` +
           `<p>Please review the feedback and submit a new application when ready.</p>` +
           `<p>Regards,<br>Uni Finder Team</p>`,
       }).catch((e) => console.error("Final rejection email failed (non-fatal):", e.message));
@@ -829,6 +895,9 @@ export const updateRegistrationStatus = async (req, res) => {
     const info = await getUserInfo(reg.registrantUserId);
     if (info.email) {
       const docList = docs.map((d) => `• ${d}`).join("\n");
+      const safeName = escapeHtml(info.name || "Campus Admin");
+      const safeOfficialName = escapeHtml(reg.officialName);
+      const safeNote = escapeHtml(note?.trim() || "");
       sendEmail({
         to: info.email,
         subject: `Resubmission Required — Campus Registration (${reg.publicId})`,
@@ -840,11 +909,11 @@ export const updateRegistrationStatus = async (req, res) => {
           `You can resubmit from your dashboard.\n\n` +
           `Regards,\nUni Finder Team`,
         html:
-          `<p>Dear ${info.name || "Campus Admin"},</p>` +
-          `<p>The Super Admin has requested that you resubmit your campus registration for <strong>"${reg.officialName}"</strong>.</p>` +
+          `<p>Dear ${safeName},</p>` +
+          `<p>The Super Admin has requested that you resubmit your campus registration for <strong>"${safeOfficialName}"</strong>.</p>` +
           `<p><strong>Please provide the following:</strong></p>` +
-          `<ul>${docs.map((d) => `<li>${d}</li>`).join("")}</ul>` +
-          `${note ? `<p><strong>Additional note:</strong> ${note.trim()}</p>` : ""}` +
+          `<ul>${docs.map((d) => `<li>${escapeHtml(d)}</li>`).join("")}</ul>` +
+          `${note ? `<p><strong>Additional note:</strong> ${safeNote}</p>` : ""}` +
           `<p>You can resubmit from your dashboard.</p>` +
           `<p>Regards,<br>Uni Finder Team</p>`,
       }).catch((e) => console.error("Final resubmission email failed (non-fatal):", e.message));
@@ -855,5 +924,43 @@ export const updateRegistrationStatus = async (req, res) => {
   }
 
   res.json({ message: "Status updated." });
+};
+
+export const downloadRegistrationDocument = async (req, res) => {
+  try {
+    const rows = await query(
+      `SELECT registrantUserId, universityId, document_storedPath, document_originalName
+       FROM campus_registrations WHERE id = ? LIMIT 1`,
+      [req.params.id]
+    );
+    if (!rows.length) {
+      return res.status(404).json({ message: "Registration not found." });
+    }
+    const reg = rows[0];
+    const role = String(req.user?.role || "").toLowerCase();
+    const isAdmin = role === "admin";
+    const isOwner = String(reg.registrantUserId) === String(req.user?.id);
+    const isUniOwner =
+      (role === "university" || role === "uni" || role === "university_admin") &&
+      req.user?.university_id &&
+      String(reg.universityId) === String(req.user.university_id);
+
+    if (!isAdmin && !isOwner && !isUniOwner) {
+      return res.status(403).json({ message: "Forbidden" });
+    }
+    if (!reg.document_storedPath) {
+      return res.status(404).json({ message: "No document attached." });
+    }
+
+    const filePath = resolveStoredFile(reg.document_storedPath, CAMPUS_REG_DOCS_DIR);
+    if (!filePath) {
+      return res.status(404).json({ message: "Document file not found." });
+    }
+    const safeName = path.basename(reg.document_originalName || "campus-registration.pdf");
+    return res.download(filePath, safeName);
+  } catch (err) {
+    console.error("downloadRegistrationDocument error:", err.message);
+    return res.status(500).json({ message: "Could not download registration document." });
+  }
 };
 

@@ -94,7 +94,8 @@ export default function ProgramOfferingsPage() {
   const handleDelete = async (row) => {
     if (!window.confirm(`Remove "${row.name}" from this campus?`)) return;
     try {
-      await deleteCampusProgram(row.id);
+      const res = await deleteCampusProgram(row.id);
+      if (res?.ok === false) throw new Error(res.data?.message || "Could not remove program.");
       setRows((prev) => prev.filter((r) => r.id !== row.id));
       addToast(`"${row.name}" removed.`);
     } catch {
@@ -104,7 +105,8 @@ export default function ProgramOfferingsPage() {
 
   const handlePublish = async (row) => {
     try {
-      await publishCampusProgram(row.id);
+      const res = await publishCampusProgram(row.id);
+      if (res?.ok === false) throw new Error(res.data?.message || "Could not publish.");
       setRows((prev) =>
         prev.map((r) =>
           r.id === row.id
@@ -121,7 +123,8 @@ export default function ProgramOfferingsPage() {
 
   const handleUnpublish = async (row) => {
     try {
-      await unpublishCampusProgram(row.id);
+      const res = await unpublishCampusProgram(row.id);
+      if (res?.ok === false) throw new Error(res.data?.message || "Could not unpublish.");
       setRows((prev) =>
         prev.map((r) =>
           r.id === row.id

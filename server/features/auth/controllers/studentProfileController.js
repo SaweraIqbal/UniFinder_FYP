@@ -16,6 +16,38 @@ const q = (sql, values = []) =>
     db.query(sql, values, (err, rows) => (err ? reject(err) : resolve(rows)))
   );
 
+const emptyToNull = (value) => value === "" || value == null ? null : value;
+const PROFILE_TEXT_LIMITS = {
+  full_name: 100,
+  father_name: 100,
+  dob: 10,
+  gender: 20,
+  cnic: 20,
+  mobile: 20,
+  nationality: 60,
+  domicile_province: 60,
+  domicile_district: 60,
+  city: 100,
+  address: 500,
+  religion: 50,
+  blood_group: 10,
+  disability_notes: 5000,
+  guardian_contact: 20,
+  target_level: 20,
+  photo_url: 500,
+  cnic_doc_url: 500,
+  username: 100,
+};
+const parseJsonArray = (value) => {
+  if (!value) return [];
+  try {
+    const parsed = JSON.parse(value);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+};
+
 /** Mask CNIC: show only last 4 digits — format: XXXXX-XXXXXXX-? */
 const maskCnic = (cnic) => {
   if (!cnic) return null;
@@ -205,15 +237,32 @@ export const upsertProfile = async (req, res) => {
       username,
     } = req.body;
 
+    for (const [field, maxLength] of Object.entries(PROFILE_TEXT_LIMITS)) {
+      const value = req.body[field];
+      if (value !== undefined && value !== null &&
+          (typeof value !== "string" || value.length > maxLength)) {
+        return res.status(400).json({ message: `Invalid ${field.replace(/_/g, " ")}` });
+      }
+    }
+
     // Accept: 13 digits optionally formatted as 12345-1234567-1, or already masked
-    if (cnic && !cnic.startsWith("X")) {
+    const maskedCnic = typeof cnic === "string" && cnic.startsWith("X");
+    const maskedMobile = typeof mobile === "string" && mobile.startsWith("03XX") && mobile.includes("X");
+
+    if (cnic !== undefined && cnic !== null && typeof cnic !== "string") {
+      return res.status(400).json({ message: "Invalid CNIC format (12345-1234567-1)" });
+    }
+    if (cnic && !maskedCnic) {
       const digits = cnic.replace(/-/g, "");
       if (!/^\d{13}$/.test(digits)) {
         return res.status(400).json({ message: "Invalid CNIC format (12345-1234567-1)" });
       }
     }
     // Accept: 11-digit mobile starting 03, optionally with dash, or already masked
-    if (mobile && !mobile.startsWith("03XX")) {
+    if (mobile !== undefined && mobile !== null && typeof mobile !== "string") {
+      return res.status(400).json({ message: "Invalid mobile number (03XX-XXXXXXX)" });
+    }
+    if (mobile && !maskedMobile) {
       const mob = mobile.replace(/[-\s]/g, "");
       if (!/^03\d{9}$/.test(mob)) {
         return res.status(400).json({ message: "Invalid mobile number (03XX-XXXXXXX)" });
@@ -240,9 +289,11 @@ export const upsertProfile = async (req, res) => {
       const setValues  = [];
 
       for (const col of UPDATABLE) {
-        if (req.body[col] !== undefined) {
+        if (req.body[col] !== undefined &&
+            !(col === "cnic" && maskedCnic) &&
+            !(col === "mobile" && maskedMobile)) {
           setClauses.push(`${col} = ?`);
-          setValues.push(req.body[col] || null);
+          setValues.push(emptyToNull(req.body[col]));
         }
       }
 
@@ -277,10 +328,11 @@ export const upsertProfile = async (req, res) => {
            target_level, photo_url, cnic_doc_url, username)
          VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
         [
-          stdId, userId, full_name, father_name, email, dob, gender, cnic, mobile,
+          stdId, userId, full_name, father_name, email, dob, gender,
+          maskedCnic ? null : cnic, maskedMobile ? null : mobile,
           nationality, domicile_province, domicile_district, city, address,
-          req.body.lat ? Number(req.body.lat) : null,
-          req.body.lng ? Number(req.body.lng) : null,
+          req.body.lat === "" || req.body.lat == null ? null : Number(req.body.lat),
+          req.body.lng === "" || req.body.lng == null ? null : Number(req.body.lng),
           religion, blood_group, disability_notes, guardian_contact,
           target_level, photo_url || null, cnic_doc_url || null, username || null,
         ]
@@ -387,8 +439,8 @@ export const addAcademicRecord = async (req, res) => {
         id, userId, level_type, institution, board_university, degree_program,
         group_discipline, roll_reg_number, start_year || null, end_year || null,
         result_status || "Completed", expected_completion || null,
-        score_type || "marks", marks_obtained || null, marks_total || null,
-        cgpa || null, cgpa_scale || null, division_grade,
+        score_type || "marks", emptyToNull(marks_obtained), emptyToNull(marks_total),
+        emptyToNull(cgpa), emptyToNull(cgpa_scale), division_grade,
         degree_duration || null, certificate_url || null,
         equivalence_url || null, is_olevel ? 1 : 0,
         thesis_title || null, supervisor || null,
@@ -442,7 +494,8 @@ export const updateAcademicRecord = async (req, res) => {
         level_type, institution, board_university, degree_program,
         group_discipline, roll_reg_number, start_year || null, end_year || null,
         result_status, expected_completion || null, score_type,
-        marks_obtained || null, marks_total || null, cgpa || null, cgpa_scale || null,
+        emptyToNull(marks_obtained), emptyToNull(marks_total),
+        emptyToNull(cgpa), emptyToNull(cgpa_scale),
         division_grade, degree_duration || null, certificate_url || null,
         equivalence_url || null, is_olevel ? 1 : 0,
         thesis_title || null, supervisor || null,
@@ -526,6 +579,10 @@ export const updateTestScore = async (req, res) => {
     if (!existing) return res.status(403).json({ message: "Not found or access denied" });
 
     const { test_type, test_name, score, percentile, test_date, expiry_date, scorecard_url } = req.body;
+    if (test_date && expiry_date && new Date(expiry_date) < new Date(test_date)) {
+      return res.status(400).json({ message: "Expiry date must be after test date" });
+    }
+
     await q(
       `UPDATE student_test_scores SET
         test_type=?, test_name=?, score=?, percentile=?,
@@ -798,6 +855,10 @@ export const updateExperience = async (req, res) => {
     );
     if (!existing) return res.status(403).json({ message: "Not found or access denied" });
     const { entry_type, title, organization, start_date, end_date, is_current, description, document_url } = req.body;
+    if (start_date && end_date && !is_current && new Date(end_date) < new Date(start_date)) {
+      return res.status(400).json({ message: "End date must be after start date" });
+    }
+
     await q(
       `UPDATE student_experience SET
         entry_type=?, title=?, organization=?, start_date=?, end_date=?,
@@ -839,8 +900,8 @@ export const getPreferences = async (req, res) => {
     if (!row) return res.status(200).json(null);
     return res.status(200).json({
       ...row,
-      preferred_programs: row.preferred_programs ? JSON.parse(row.preferred_programs) : [],
-      preferred_cities:   row.preferred_cities   ? JSON.parse(row.preferred_cities)   : [],
+      preferred_programs: parseJsonArray(row.preferred_programs),
+      preferred_cities:   parseJsonArray(row.preferred_cities),
     });
   } catch (err) {
     return res.status(500).json({ message: "Server error" });

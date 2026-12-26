@@ -1,10 +1,7 @@
 import { useState } from "react";
 import { XCircle, CheckCircle, AlertTriangle } from "lucide-react";
-import { useNavigate } from "react-router-dom";
 
 export default function ProblemFuture() {
-  const navigate = useNavigate();
-
   const [viewMode, setViewMode] = useState("after");
 
   return (
@@ -40,7 +37,7 @@ export default function ProblemFuture() {
                   : "text-gray-600 hover:text-red-500"
               }`}
             >
-              ❌ Traditional Way
+              Traditional Way
             </button>
             <button
               onClick={() => setViewMode("after")}
@@ -50,7 +47,7 @@ export default function ProblemFuture() {
                   : "text-gray-600 hover:text-emerald-600"
               }`}
             >
-              ✅ The UniFinder Way
+              The UniFinder Way
             </button>
           </div>
 

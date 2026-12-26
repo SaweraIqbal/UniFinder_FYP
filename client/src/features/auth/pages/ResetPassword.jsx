@@ -27,6 +27,14 @@ function ResetPassword() {
       newErrors.password = "Password is required";
     } else if (formData.password.length < 8) {
       newErrors.password = "Password must be at least 8 characters";
+    } else if (!/[A-Z]/.test(formData.password)) {
+      newErrors.password = "Password must include at least one uppercase letter";
+    } else if (!/[a-z]/.test(formData.password)) {
+      newErrors.password = "Password must include at least one lowercase letter";
+    } else if (!/\d/.test(formData.password)) {
+      newErrors.password = "Password must include at least one number";
+    } else if (!/[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?`~]/.test(formData.password)) {
+      newErrors.password = "Password must include at least one special character";
     }
     if (formData.password !== formData.confirmPassword) {
       newErrors.confirmPassword = "Passwords do not match";
@@ -45,7 +53,7 @@ function ResetPassword() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ token, password: formData.password }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (res.ok) {
         setFlash("Password reset successful. Please log in.");
         navigate("/login", { replace: true });
@@ -66,7 +74,7 @@ function ResetPassword() {
           <div className="flex items-center gap-2 mb-4">
             <img src={logo} alt="Logo" className="w-8" />
             <h2 className="text-xl font-semibold text-gray-700">
-              Uni <span className="text-orange-500">Finder</span>
+              Uni<span className="text-orange-500">Finder</span>
             </h2>
           </div>
 

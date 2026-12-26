@@ -1,4 +1,4 @@
-import {
+﻿import {
   Building2,
   Eye,
   Image,
@@ -55,7 +55,7 @@ const card = 'rounded-2xl border border-slate-200 bg-white shadow-sm';
 function StatCard({ icon: Icon, label, value, hint }) {
   return (
     <div className={`${card} p-4 sm:p-5`}>
-      <div className="grid h-10 w-10 place-items-center rounded-xl bg-orange-50 text-[#ff6a00]">
+      <div className="grid h-10 w-10 place-items-center rounded-xl bg-orange-50 text-orange-500">
         <Icon size={18} />
       </div>
       <p className="mt-4 text-sm font-medium text-slate-500 sm:mt-5">{label}</p>
@@ -73,7 +73,7 @@ function ReadinessCard({ data }) {
   return (
     <div className="relative rounded-2xl border border-orange-100 bg-orange-50 p-4 shadow-sm sm:p-5">
       <div className="flex items-start justify-between">
-        <div className="grid h-10 w-10 place-items-center rounded-xl bg-white text-[#ff6a00] shadow-sm">
+        <div className="grid h-10 w-10 place-items-center rounded-xl bg-white text-orange-500 shadow-sm">
           <Check size={18} />
         </div>
         <span className="rounded-full bg-white px-3 py-1 text-xs font-medium text-orange-700">
@@ -91,7 +91,7 @@ function ReadinessCard({ data }) {
         aria-label="Listing readiness"
       >
         <div
-          className="h-full rounded-full bg-[#ff6a00] transition-all"
+          className="h-full rounded-full bg-orange-500 transition-all"
           style={{ width: `${percent}%` }}
         />
       </div>
@@ -306,7 +306,7 @@ export default function OverviewSection({ data, onNavigate, campusVisibility }) 
                       <PencilLine size={15} />
                     </span>
                     <span className="flex-1 text-sm font-medium">{item.label}</span>
-                    <span className="text-xs font-medium text-[#ff6a00]">Add</span>
+                    <span className="text-xs font-medium text-orange-500">Add</span>
                     <ChevronRight size={16} className="text-slate-300" />
                   </button>
                 </li>
@@ -325,7 +325,7 @@ export default function OverviewSection({ data, onNavigate, campusVisibility }) 
             </p>
             <button
               onClick={() => onNavigate(missing[0]?.nav || 'profile')}
-              className="text-sm font-semibold text-[#ff6a00] hover:underline"
+              className="text-sm font-semibold text-orange-500 hover:underline"
             >
               {missing.length ? 'Complete details' : 'Review profile'}
             </button>
@@ -333,7 +333,7 @@ export default function OverviewSection({ data, onNavigate, campusVisibility }) 
         </div>
 
         <div className="flex flex-col rounded-2xl bg-[#0f1729] p-4 text-white sm:p-6">
-          <PencilLine size={20} className="text-[#ff6a00]" />
+          <PencilLine size={20} className="text-orange-500" />
           <h2 className="mt-4 font-semibold">
             {data.status === 'live' ? 'See what students see' : 'Finish to go live'}
           </h2>
@@ -348,7 +348,7 @@ export default function OverviewSection({ data, onNavigate, campusVisibility }) 
                 data.status === 'live' ? 'preview' : missing[0]?.nav || 'profile'
               )
             }
-            className="mt-6 w-fit rounded-xl bg-[#ff6a00] px-4 py-2.5 text-sm font-semibold hover:bg-[#e65f00] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            className="mt-6 w-fit rounded-xl bg-orange-500 px-4 py-2.5 text-sm font-semibold hover:bg-orange-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
           >
             {data.status === 'live' ? 'Preview listing' : 'Complete details'}
           </button>

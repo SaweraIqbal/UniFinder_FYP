@@ -145,9 +145,11 @@ export const deleteFile = async (req, res) => {
     await q(
       `UPDATE Student_Profile SET
          photo_url    = CASE WHEN photo_url    LIKE ? THEN NULL ELSE photo_url    END,
-         cnic_doc_url = CASE WHEN cnic_doc_url LIKE ? THEN NULL ELSE cnic_doc_url END
+         cnic_doc_url = CASE WHEN cnic_doc_url LIKE ? THEN NULL ELSE cnic_doc_url END,
+         father_cnic_doc_url = CASE WHEN father_cnic_doc_url LIKE ? THEN NULL ELSE father_cnic_doc_url END,
+         domicile_doc_url = CASE WHEN domicile_doc_url LIKE ? THEN NULL ELSE domicile_doc_url END
        WHERE user_uid = ?`,
-      [urlLike, urlLike, userId]
+      [urlLike, urlLike, urlLike, urlLike, userId]
     );
 
     await q(

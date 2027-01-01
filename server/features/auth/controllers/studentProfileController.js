@@ -33,6 +33,10 @@ const PROFILE_TEXT_LIMITS = {
   blood_group: 10,
   disability_notes: 5000,
   guardian_contact: 20,
+  whatsapp: 20,
+  father_cnic: 20,
+  father_occupation: 100,
+  mailing_address: 500,
   target_level: 20,
   photo_url: 500,
   cnic_doc_url: 500,
@@ -68,28 +72,23 @@ const maskMobile = (mobile) => {
 
 /**
  * Compute profile completeness %.
- * 4 sections: Personal (25) + Academic (40) + Tests (25) + Preferences (10) = 100
- *
- * Test policy (must have at least 1 test from the allowed group):
- *   ADP  → optional (auto-complete)
- *   BS   → at least 1 of: MDCAT, ECAT, LAT, NET, NAT, SAT, University Departmental Test, Other
- *   MS   → at least 1 of: GAT General, HAT, University Departmental Test, Other
- *   MPhil→ at least 1 of: GAT General, HAT, University Departmental Test, Other
- *   PhD  → at least 1 of: GAT Subject, GRE, University Departmental Test, Other
+ * Personal (35) + Academic (50) + Preferences (15) = 100.
+ * Entry tests are optional and carry no points.
+ * Keep in sync with client/src/features/profile/config/profileRequirements.js
  */
-const computeCompleteness = (profile, academicRecords, testScores, preferences) => {
+export const computeCompleteness = (profile, academicRecords, _testScores, preferences) => {
   const level = profile?.target_level || "BS";
 
-  // ── Personal (25 pts) ──────────────────────────────────────────────────────
+  // ── Personal (35 pts) ──────────────────────────────────────────────────────
   const personalFields = [
     "full_name", "father_name", "dob", "gender", "cnic",
     "nationality", "domicile_province", "domicile_district",
     "mobile", "address", "city", "photo_url", "cnic_doc_url",
   ];
   const personalDone = personalFields.filter((f) => profile?.[f]).length;
-  const personalPts  = Math.round((personalDone / personalFields.length) * 25);
+  const personalPts  = Math.round((personalDone / personalFields.length) * 35);
 
-  // ── Academic (40 pts) ──────────────────────────────────────────────────────
+  // ── Academic (50 pts) ──────────────────────────────────────────────────────
   const requiredTypes = {
     ADP:   ["Matric", "Intermediate"],
     BS:    ["Matric", "Intermediate"],
@@ -100,43 +99,19 @@ const computeCompleteness = (profile, academicRecords, testScores, preferences) 
 
   const presentTypes = (academicRecords || []).map((r) => r.level_type);
   const academicDone = requiredTypes.filter((t) => presentTypes.includes(t)).length;
-  const academicPts  = Math.round((academicDone / requiredTypes.length) * 40);
+  const academicPts  = Math.round((academicDone / requiredTypes.length) * 50);
 
-  // ── Tests (25 pts) ─────────────────────────────────────────────────────────
-  const TEST_GROUPS = {
-    ug:   ["MDCAT", "ECAT", "LAT", "NET", "NAT", "SAT", "University Departmental Test", "Other"],
-    grad: ["GAT General", "HAT", "University Departmental Test", "Other"],
-    phd:  ["GAT Subject", "GRE", "University Departmental Test", "Other"],
-  };
-  const TEST_POLICY = {
-    ADP:   { required: false },
-    BS:    { required: true, group: "ug" },
-    MS:    { required: true, group: "grad" },
-    MPhil: { required: true, group: "grad" },
-    PhD:   { required: true, group: "phd" },
-  };
+  // ── Preferences (15 pts) ───────────────────────────────────────────────────
+  const prefsPts = preferences ? 15 : 0;
 
-  const policy = TEST_POLICY[level] || { required: false };
-  let testPts;
-  if (!policy.required) {
-    testPts = 25; // ADP — optional, auto-complete
-  } else {
-    const allowed = TEST_GROUPS[policy.group] || [];
-    const hasValid = (testScores || []).some((t) => allowed.includes(t.test_type));
-    testPts = hasValid ? 25 : 0;
-  }
-
-  // ── Preferences (10 pts) ───────────────────────────────────────────────────
-  const prefsPts = preferences ? 10 : 0;
-
-  const total = Math.min(personalPts + academicPts + testPts + prefsPts, 100);
+  const total = Math.min(personalPts + academicPts + prefsPts, 100);
 
   return {
     percentage: total,
     sections: {
       personal:    personalPts,
       academic:    academicPts,
-      tests:       testPts,
+      tests:       0,
       preferences: prefsPts,
     },
   };
@@ -163,6 +138,7 @@ export const getProfile = async (req, res) => {
       return res.status(200).json({
         ...p,
         cnic:   maskCnic(p.cnic),
+        father_cnic: maskCnic(p.father_cnic),
         mobile: maskMobile(p.mobile),
       });
     }
@@ -269,6 +245,11 @@ export const upsertProfile = async (req, res) => {
       }
     }
 
+    const fatherCnic = req.body.father_cnic;
+    if (fatherCnic && !fatherCnic.startsWith("X") && !/^\d{13}$/.test(fatherCnic.replace(/-/g, ""))) {
+      return res.status(400).json({ message: "Invalid father CNIC format (12345-1234567-1)" });
+    }
+
     // Check if profile exists
     const existing = await q(
       "SELECT std_id FROM Student_Profile WHERE user_uid = ?", [userId]
@@ -283,6 +264,7 @@ export const upsertProfile = async (req, res) => {
         "nationality", "domicile_province", "domicile_district", "city",
         "address", "lat", "lng", "religion", "blood_group", "disability_notes",
         "guardian_contact", "target_level", "photo_url", "cnic_doc_url",
+        "whatsapp", "father_cnic", "father_occupation", "mailing_address",
       ];
 
       const setClauses = [];
@@ -291,6 +273,7 @@ export const upsertProfile = async (req, res) => {
       for (const col of UPDATABLE) {
         if (req.body[col] !== undefined &&
             !(col === "cnic" && maskedCnic) &&
+            !(col === "father_cnic" && String(req.body.father_cnic || "").startsWith("X")) &&
             !(col === "mobile" && maskedMobile)) {
           setClauses.push(`${col} = ?`);
           setValues.push(emptyToNull(req.body[col]));
@@ -336,6 +319,10 @@ export const upsertProfile = async (req, res) => {
           religion, blood_group, disability_notes, guardian_contact,
           target_level, photo_url || null, cnic_doc_url || null, username || null,
         ]
+      );
+      await q(
+        "UPDATE Student_Profile SET whatsapp=?, father_cnic=?, father_occupation=?, mailing_address=? WHERE user_uid=?",
+        [req.body.whatsapp, fatherCnic, req.body.father_occupation, req.body.mailing_address].map(emptyToNull).concat(userId)
       );
       if (full_name) {
         await q("UPDATE Student_signup SET name=?, username=COALESCE(?,username) WHERE id=?",

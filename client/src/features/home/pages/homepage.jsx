@@ -1,4 +1,5 @@
 ﻿import { useState, useEffect, useRef, useMemo, useCallback } from "react";
+import { ADMISSION_STATUS_LABEL, getAdmissionStatus } from "../../../shared/utils/admissionStatus";
 import { useNavigate, useLocation } from "react-router-dom";
 import {
   ArrowRight,
@@ -141,22 +142,7 @@ function normalizeLiveCampus(c) {
     coverImg = `${API}${coverImg}`;
   }
 
-  let admissionStatus = "unknown";
-  if (c.admission_status_override) {
-    admissionStatus = c.admission_status_override;
-  } else if (c.admission_open && c.admission_close) {
-    const now   = new Date();
-    const open  = new Date(c.admission_open);
-    const close = new Date(c.admission_close);
-    if (now >= open && now <= close) {
-      const daysLeft = (close - now) / (1000 * 60 * 60 * 24);
-      admissionStatus = daysLeft <= 14 ? "closing_soon" : "open";
-    } else if (now > close) {
-      admissionStatus = "closed";
-    } else {
-      admissionStatus = "open";
-    }
-  }
+  const admissionStatus = getAdmissionStatus(c).type;
 
   // API returns [{name, level, degree_type, fee_numeric}] or plain strings.
   const rawPrograms = Array.isArray(c.programs) ? c.programs : [];
@@ -359,10 +345,11 @@ function programMatchesToolbarLabel(prog, selection) {
 }
 const ADMISSION_STYLE = {
   open: "bg-green-100 text-green-800",
+  closing_soon: "bg-amber-100 text-amber-800",
+  upcoming: "bg-indigo-100 text-indigo-700",
   closed: "bg-slate-100 text-slate-600",
   unknown: "bg-blue-100 text-blue-700",
 };
-const ADMISSION_LABEL = { open: "Open", closed: "Closed", unknown: "Unknown" };
 const UNI_TYPE_STYLE = {
   "Public":  "bg-teal-100 text-teal-700",
   "Private": "bg-purple-100 text-purple-700",
@@ -505,7 +492,7 @@ function ProgramPicker({ selected, onToggle }) {
 
   return (
     <div className="relative" ref={ref}>
-      {/* Trigger Ã¢â‚¬â€ same height/border/radius as other toolbar buttons */}
+      {/* Trigger - same height/border/radius as other toolbar buttons */}
       <button
         type="button"
         onClick={() => {
@@ -526,7 +513,7 @@ function ProgramPicker({ selected, onToggle }) {
         />
       </button>
 
-      {/* Popover panel Ã¢â‚¬â€ styled like Sort dropdown */}
+      {/* Popover panel - styled like Sort dropdown */}
       {open && (
         <div className="absolute left-0 top-full mt-2 w-[360px] sm:w-[420px] bg-white rounded-xl shadow-lg border border-gray-100 z-30 overflow-hidden">
 
@@ -542,7 +529,7 @@ function ProgramPicker({ selected, onToggle }) {
               />
             </div>
           </div>
-          {/* Tree Ã¢â‚¬â€ scrollable */}
+          {/* Tree - scrollable */}
           <div className="max-h-72 overflow-y-auto p-2">
             {loadingPrograms && (
               <p className="px-3 py-4 text-sm text-gray-500">Loading programs...</p>
@@ -795,6 +782,21 @@ function AdvancedFilters({ filters, setFilters, onResetAll, matchCount, filterOp
               <span className="flex items-center gap-1.5">
                 <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" />
                 <span>Closing Soon</span>
+              </span>
+            </label>
+
+            <label className="flex items-center gap-2.5 text-xs text-slate-700 cursor-pointer">
+              <input
+                type="radio"
+                name="admissionStatus"
+                value="upcoming"
+                checked={filters.admissionStatus === "upcoming"}
+                onChange={() => setFilters((p) => ({ ...p, admissionStatus: "upcoming" }))}
+                className="w-4 h-4 text-orange-500 accent-[#f97316] focus:ring-orange-400 cursor-pointer"
+              />
+              <span className="flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-indigo-500 shrink-0" />
+                <span>Opening Soon</span>
               </span>
             </label>
 
@@ -1657,7 +1659,7 @@ function CampusGrid({
 
   return (
     <div className="relative">
-      {/* ---- Toolbar row Ã¢â‚¬â€ FULL WIDTH ---- */}
+      {/* ---- Toolbar row - FULL WIDTH ---- */}
       <div className="flex items-center gap-2 mb-3 flex-wrap">
         <ProgramPicker selected={selectedPrograms} onToggle={onProgramToggle} />
         <div className="flex-1 min-w-[8px]" />
@@ -1991,7 +1993,7 @@ function CampusCard({ campus, selectMode, isSelected, isDisabled, onSelect }) {
               "bg-gray-100 text-gray-600"
             }`}
           >
-            {ADMISSION_LABEL[campus.admissionStatus] || campus.admissionStatus}
+            {ADMISSION_STATUS_LABEL[campus.admissionStatus] || campus.admissionStatus}
           </span>
           <span
             className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
@@ -2045,7 +2047,7 @@ function CampusCard({ campus, selectMode, isSelected, isDisabled, onSelect }) {
           </div>
         </div>
 
-        {/* CTA Ã¢â‚¬â€ normal mode only */}
+        {/* CTA - normal mode only */}
         {!selectMode && (
           <div className="mt-auto pt-2">
             <button

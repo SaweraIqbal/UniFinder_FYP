@@ -121,8 +121,9 @@ describe("Frontend smoke tests (empty / missing / zero data)", () => {
       />,
     );
     expect(screen.getByText("0%")).toBeInTheDocument();
-    expect(screen.getAllByText("(0/25)")).toHaveLength(2);
-    expect(screen.getByText("(0/40)")).toBeInTheDocument();
+    expect(screen.getByText("(0/35)")).toBeInTheDocument();
+    expect(screen.getByText("(0/50)")).toBeInTheDocument();
+    expect(screen.getByText("Tests (Optional)")).toBeInTheDocument();
 
     render(<AcademicRecordsSection targetLevel="BS" onSaved={vi.fn()} onEditChange={vi.fn()} />);
     await waitFor(() => {

@@ -45,9 +45,7 @@ export const searchAccount = (req, res) => {
           (e1, c) => {
             result.campus = c && c[0] ? c[0] : null;
             db.query(
-              `SELECT cv.*, u.name AS university_name FROM campus_verification cv
-               LEFT JOIN universities u ON u.id=cv.university_id
-               WHERE cv.campus_admin_uid=? ORDER BY cv.created_at DESC LIMIT 1`,
+              "SELECT * FROM campus_registrations WHERE registrantUserId=? ORDER BY submittedAt DESC LIMIT 1",
               [user.id],
               (e2, v) => {
                 result.campusVerification = v && v[0] ? v[0] : null;

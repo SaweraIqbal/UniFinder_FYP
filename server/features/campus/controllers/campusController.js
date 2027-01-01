@@ -285,7 +285,7 @@ export const getOverviewStats = async (req, res) => {
     if (!(await isCampusOwner(campusId, req.user.id))) {
       return res.status(403).json({ message: "You can only access stats for your own campus." });
     }
-    const [programs, images, societies, hostels, facilities, profile] = await Promise.all([
+    const [programs, images, societies, hostels, facilities, profile, applicants] = await Promise.all([
       q("SELECT COUNT(*) AS c FROM campus_programs WHERE campus_id=?", [campusId]),
       q("SELECT COUNT(*) AS c FROM campus_images   WHERE campus_id=?", [campusId]),
       q("SELECT COUNT(*) AS c FROM campus_societies WHERE campus_id=?", [campusId]),
@@ -295,6 +295,7 @@ export const getOverviewStats = async (req, res) => {
                 shift_weekend, gender_policy, whatsapp, office_hours,
                 admission_open, admission_close, intake_name
          FROM campuses WHERE id=?`, [campusId]),
+      q("SELECT COUNT(*) AS c FROM student_applications WHERE campus_id=? AND status NOT IN ('draft','withdrawn')", [campusId]),
     ]);
 
     const facilityIds = (() => {
@@ -321,6 +322,7 @@ export const getOverviewStats = async (req, res) => {
       images_count: images[0].c,
       societies_count: societies[0].c,
       linked_hostels: hostels[0].c,
+      applicants_count: applicants[0].c,
       completeness: { done: doneCount, total: totalSections, sections },
     });
   } catch (e) {
@@ -337,18 +339,13 @@ export const getCampusActivity = async (req, res) => {
       return res.status(403).json({ message: "You can only access activity for your own campus." });
     }
 
-    const campusRows = await q(
-      "SELECT university_id FROM campuses WHERE id=? LIMIT 1", [campusId]
-    );
-    if (!campusRows.length) return res.json([]);
-
     const rows = await q(
       `SELECT action, actor_name, description, entity_type, created_at
        FROM activity_log
-       WHERE university_id=?
+       WHERE campus_id=?
        ORDER BY created_at DESC
        LIMIT ?`,
-      [campusRows[0].university_id, limit]
+      [campusId, limit]
     );
     return res.json(rows);
   } catch (e) {

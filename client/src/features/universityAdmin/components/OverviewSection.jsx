@@ -1,3 +1,5 @@
+import { useEffect, useState } from "react";
+import { getApplicationCounts } from "../../admissions/api";
 import { BookOpen, ChevronRight, Clock, Mail, Zap, CheckCircle2 } from "lucide-react";
 import { useUniversityAdmin } from "./UniversityAdminContext";
 import { EmptyState, PageHeader, StatCard, StatusChip, formatDate, formatShortDate } from "./ui";
@@ -51,6 +53,13 @@ export default function OverviewSection() {
     universityName,
     openSideSheet,
   } = useUniversityAdmin();
+
+  const [applicants, setApplicants] = useState(null);
+  useEffect(() => {
+    let alive = true;
+    getApplicationCounts().then(({ ok, data }) => { if (alive) setApplicants(ok ? data.total : "—"); });
+    return () => { alive = false; };
+  }, []);
 
   const uni          = university || {};
   const verification = uni.verification || {};
@@ -155,8 +164,9 @@ export default function OverviewSection() {
 
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         {[
+          { label: "Applicants", value: applicants },
           {
             label: "Campuses",
             value: loadingMe ? null : (uni.campus_count ?? "—"),

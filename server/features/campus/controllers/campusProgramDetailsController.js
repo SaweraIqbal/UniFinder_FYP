@@ -1,5 +1,6 @@
 import { v4 as uuidv4 } from "uuid";
 import db from "../../../shared/db.js";
+import { requestStage } from "../../university/controllers/campusProgramRequestsController.js";
 
 const q = (sql, vals = []) =>
   new Promise((res, rej) => db.query(sql, vals, (e, r) => (e ? rej(e) : res(r))));
@@ -139,12 +140,13 @@ export const listProgramRequests = async (req, res) => {
       return res.status(403).json({ message: "You can only access program requests for your own campus." });
     }
     const rows = await q(
-      `SELECT * FROM campus_program_requests
-       WHERE campus_id=?
-       ORDER BY submitted_at DESC`,
+      `SELECT r.*, p.status AS program_status, p.rejection_reason
+       FROM campus_program_requests r LEFT JOIN programs p ON p.id = r.program_id
+       WHERE r.campus_id=?
+       ORDER BY r.submitted_at DESC`,
       [req.params.campusId]
     );
-    return res.json(rows);
+    return res.json(rows.map((r) => ({ ...r, stage: requestStage(r) })));
   } catch (e) {
     console.error("listProgramRequests DB error:", e.message);
     return res.status(500).json({ message: "DB error" });
@@ -174,6 +176,12 @@ export const submitProgramRequest = async (req, res) => {
       [id, campus_id, campusRows[0].university_id,
        program_name.trim(), level || "Undergraduate", justification?.trim() || null]
     );
+    q(
+      `INSERT INTO activity_log (id, university_id, campus_id, actor_user_id, actor_name, action, entity_type, entity_id, description)
+       VALUES (?,?,?,?,?,?,?,?,?)`,
+      [uuidv4(), campusRows[0].university_id, campus_id, req.user.id, "Campus Admin", "program_request_submitted",
+       "program_request", id, `Program request submitted to the university: "${program_name.trim()}".`]
+    ).catch((e) => console.error("activity_log:", e.message));
     return res.status(201).json({ message: "Program request submitted.", id });
   } catch (e) {
     console.error("submitProgramRequest DB error:", e.message);

@@ -1,15 +1,10 @@
 ﻿/**
  * EntryTestSection
  *
- * Dynamic requirements per target level:
- *   ADP   → Optional (auto-complete; shows all test types)
- *   BS    → Requires ≥1 test from UG_TEST_TYPES (MDCAT, ECAT, LAT, NET, NAT, SAT …)
- *   MS    → Requires ≥1 test from GRAD_TEST_TYPES (GAT General, HAT …)
- *   MPhil → Same as MS
- *   PhD   → Requires ≥1 test from PHD_TEST_TYPES (GAT Subject, GRE …)
+ * Optional for every level: many universities hold their own test after the
+ * student applies, so a missing score never blocks the profile.
  *
  * The dropdown always shows only the test types relevant to the current level.
- * The section reports itself complete via isTestSectionComplete().
  */
 import { useState, useEffect } from "react";
 import { toast } from "react-toastify";
@@ -25,9 +20,7 @@ import {
   deleteTestScore as apiDelete,
 } from "../../api/studentProfile";
 import {
-  TEST_POLICY,
   getTestTypesForLevel,
-  isTestSectionComplete,
   TEST_HINTS,
 } from "../../config/profileRequirements";
 
@@ -188,18 +181,8 @@ export default function EntryTestSection({ targetLevel, onSaved, onEditChange })
     fetchTestScores().then(({ ok, data }) => { if (ok) setScores(data); });
   }, []);
 
-  const policy      = TEST_POLICY[targetLevel] || { required: false };
-  const isComplete  = isTestSectionComplete(scores, targetLevel);
-  const allowedTypes = getTestTypesForLevel(targetLevel);
-
-  // Count how many saved scores actually satisfy this level
-  const validCount = policy.required
-    ? scores.filter((s) => allowedTypes.includes(s.test_type)).length
-    : scores.length;
-
-  const helperText = !policy.required
-    ? "Entry tests are optional for ADP. Add any scores you have."
-    : `Requires at least 1 valid test score for ${targetLevel}: ${allowedTypes.slice(0, 4).join(", ")}${allowedTypes.length > 4 ? ", …" : ""}.`;
+  const isComplete = scores.length > 0;
+  const helperText = "Optional. Add a score if you already have one. If your university holds its own test, you can apply without it.";
 
   // ── Validation before submit ──────────────────────────────────────────────
   const validateDraft = (draft) => {
@@ -239,7 +222,7 @@ export default function EntryTestSection({ targetLevel, onSaved, onEditChange })
   return (
     <SectionCard
       id="tests"
-      title="Entry Test & Exam Scores"
+      title="Entry Test & Exam Scores (Optional)"
       helperText={helperText}
       isComplete={isComplete}
       isEditing={isEditing}
@@ -249,23 +232,6 @@ export default function EntryTestSection({ targetLevel, onSaved, onEditChange })
       onCancel={() => setIsEditing(false)}
       onEditChange={onEditChange}
     >
-      {/* Requirement banner — only shown when required + not yet met */}
-      {policy.required && !isComplete && (
-        <div className="mb-4 px-3 py-2 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-700">
-          <span className="font-semibold">Required for {targetLevel}:</span>{" "}
-          Add at least 1 test from: {allowedTypes.join(", ")}.
-        </div>
-      )}
-
-      {/* Valid count badge when partially complete */}
-      {policy.required && scores.length > 0 && (
-        <div className={`mb-3 text-xs font-medium ${isComplete ? "text-green-600" : "text-amber-600"}`}>
-          {isComplete
-            ? `✓ ${validCount} valid test score${validCount !== 1 ? "s" : ""} added for ${targetLevel}`
-            : `${validCount} of 1 required test score${validCount !== 1 ? "s" : ""} added for ${targetLevel}`}
-        </div>
-      )}
-
       <RepeatableRecordEditor
         records={scores}
         isEditing={isEditing}

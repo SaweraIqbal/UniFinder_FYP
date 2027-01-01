@@ -1,9 +1,10 @@
-import { Bell, BookOpen, Building2, Camera, FileText, HotelIcon, LayoutDashboard, LogOut, Menu, Users, Waves, X } from "lucide-react";
+import { Bell, BookOpen, Building2, Camera, ClipboardList, FileText, HotelIcon, LayoutDashboard, LogOut, Menu, Users, Waves, X } from "lucide-react";
 import Logo from "../../../assets/Logo.png";
 import { useCampusAdmin } from "./CampusAdminContext";
 
 export const NAV_ITEMS = [
   { id: "overview",          label: "Overview",            Icon: LayoutDashboard },
+  { id: "applicants",        label: "Applicants",          Icon: ClipboardList },
   { id: "campus-profile",    label: "Campus Profile",      Icon: Building2 },
   { id: "program-offerings", label: "Program Offerings",   Icon: BookOpen },
   { id: "program-requests",  label: "Program Requests",    Icon: FileText },
@@ -15,7 +16,7 @@ export const NAV_ITEMS = [
 ];
 
 function SidebarNav() {
-  const { currentPage, navigateTo, adminName, adminInitials, onLogout, setSidebarOpen, hostelRequestCount } =
+  const { currentPage, navigateTo, adminName, adminInitials, onLogout, setSidebarOpen, hostelRequestCount, applicantCount } =
     useCampusAdmin();
 
   return (
@@ -47,7 +48,7 @@ function SidebarNav() {
       <nav className="flex-1 px-3 py-4 overflow-y-auto custom-scrollbar space-y-0.5">
         {NAV_ITEMS.map(({ id, label, Icon, badge }) => {
           const isActive = currentPage === id;
-          const itemBadge = badge ?? (id === "hostel-review" && hostelRequestCount > 0 ? hostelRequestCount : null);
+          const itemBadge = badge ?? ({ "hostel-review": hostelRequestCount, applicants: applicantCount }[id] || null);
           return (
             <button
               type="button"
@@ -131,6 +132,7 @@ export function Sidebar() {
 
 const PAGE_META = {
   "overview":          { title: "Dashboard Overview",     subtitle: "Campus Admin" },
+  "applicants":        { title: "Applicants",              subtitle: "Students who applied to this campus through UniFinder." },
   "campus-profile":    { title: "Campus Profile",          subtitle: "HEC-sourced university data is read-only. Edit campus details below." },
   "program-offerings": { title: "Program Offerings",       subtitle: "Programs this campus actually teaches, with full student-facing details." },
   "program-requests":  { title: "Program Requests",        subtitle: "Request a program not in the university's approved list." },
@@ -150,7 +152,14 @@ export function Header({ rightContent }) {
     setSidebarOpen,
     isDirty,
     campus,
+    navigateTo,
+    hostelRequestCount,
+    applicantCount,
   } = useCampusAdmin();
+  const pending = [
+    applicantCount > 0 && { page: "applicants", label: `${applicantCount} new ${applicantCount === 1 ? "application" : "applications"}` },
+    hostelRequestCount > 0 && { page: "hostel-review", label: `${hostelRequestCount} ${hostelRequestCount === 1 ? "hostel" : "hostels"} waiting for review` },
+  ].filter(Boolean);
 
   const meta = PAGE_META[currentPage] || { title: "Dashboard", subtitle: "" };
   const subtitle = currentPage === "overview"
@@ -200,7 +209,7 @@ export function Header({ rightContent }) {
             aria-label="Notifications"
           >
             <Bell className="w-5 h-5" />
-            <span className="absolute top-1 right-1 w-2 h-2 bg-amber-500 rounded-full border-2 border-white" />
+            {pending.length > 0 && <span className="absolute top-1 right-1 w-2 h-2 bg-amber-500 rounded-full border-2 border-white" />}
           </button>
 
           {notificationOpen && (
@@ -214,18 +223,11 @@ export function Header({ rightContent }) {
                   </button>
                 </div>
                 <div className="divide-y divide-slate-50">
-                  {[
-                    { label: "BS Psychology — fee structure missing", sub: "Program Offerings" },
-                    { label: "Hostel photos missing for a listed hostel", sub: "Hostels" },
-                    { label: "Environment & Policies section empty", sub: "Facilities & Environment" },
-                  ].map((n, i) => (
-                    <div key={i} className="flex items-start gap-3 px-4 py-3">
-                      <span className="w-2 h-2 mt-1.5 rounded-full bg-amber-500 shrink-0" />
-                      <div>
-                        <p className="text-sm text-slate-800">{n.label}</p>
-                        <p className="text-xs text-slate-400">{n.sub}</p>
-                      </div>
-                    </div>
+                  {pending.length === 0 && <p className="px-4 py-5 text-sm text-slate-500">Nothing is waiting for you.</p>}
+                  {pending.map((n) => (
+                    <button key={n.page} type="button" onClick={() => navigateTo(n.page)} className="w-full flex items-center gap-3 px-4 py-3 text-left text-sm text-slate-800 hover:bg-orange-50">
+                      <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" /> {n.label}
+                    </button>
                   ))}
                 </div>
               </div>
@@ -234,20 +236,6 @@ export function Header({ rightContent }) {
         </div>
       </div>
     </header>
-  );
-}
-
-export function Footer() {
-  return (
-    <footer className="bg-white border-t border-slate-100 px-6 py-2 shrink-0">
-      <div className="flex items-center gap-2">
-        <span className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0" />
-        <p className="text-xs text-slate-400">
-          Last HEC Data Sync:{" "}
-          <span className="text-slate-500 tabular-nums">27 Sept 2026</span>
-        </p>
-      </div>
-    </footer>
   );
 }
 

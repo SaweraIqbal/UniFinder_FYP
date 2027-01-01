@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { useNavigate, useLocation, Link } from "react-router-dom";
-import { ChevronDown, LogOut, UserRound } from "lucide-react";
+import { ChevronDown, ClipboardList, LogOut, UserRound } from "lucide-react";
 import { useAuth } from "../../features/auth/AuthContext";
 import { setFlash } from "../utils/flash";
 import logo from "../../assets/Logo.png";
@@ -128,6 +128,18 @@ export default function Navbar() {
                       <UserRound size={16} aria-hidden="true" />
                       <span>{profileLabel}</span>
                     </button>
+                    {user.role === "student" && (
+                      <button
+                        onClick={() => {
+                          navigate("/applications");
+                          setDropdownOpen(false);
+                        }}
+                        className="flex items-center gap-3 w-full px-4 py-3 hover:bg-orange-50 hover:text-orange-500 transition text-left text-sm"
+                      >
+                        <ClipboardList size={16} aria-hidden="true" />
+                        <span>My Applications</span>
+                      </button>
+                    )}
                     <hr className="border-gray-100" />
                     <button
                       onClick={() => {

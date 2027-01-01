@@ -3,10 +3,6 @@ import { API, authHeaders } from "../../../shared/api/client";
 export const CAMPUS_DEFAULT_IMAGE =
   "https://images.unsplash.com/photo-1562774053-701939374585?w=1200&auto=format&fit=crop&q=80";
 
-export async function getMyCampusRequest(uid) {
-  const res = await fetch(`${API}/api/campus/request/${uid}`, { headers: authHeaders() });
-  return res.json().catch(() => ({}));
-}
 export async function getMyCampus(uid) {
   const res = await fetch(`${API}/api/campus/${uid}/profile`, { headers: authHeaders() });
   return res.json().catch(() => ({}));

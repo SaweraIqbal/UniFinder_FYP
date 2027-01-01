@@ -27,7 +27,7 @@ import { toast } from "react-toastify";
 const SECTION_META = [
   { key: "personal",    label: "Personal",    weight: SECTION_WEIGHTS.personal },
   { key: "academic",    label: "Academic",    weight: SECTION_WEIGHTS.academic },
-  { key: "tests",       label: "Tests",       weight: SECTION_WEIGHTS.tests },
+  { key: "tests",       label: "Tests",       optional: true },
   { key: "preferences", label: "Preferences", weight: SECTION_WEIGHTS.preferences },
 ];
 
@@ -120,7 +120,14 @@ export default function ProfileSummaryCard({
           {/* Per-section mini breakdown */}
           {completeness?.sections && (
             <div className="mt-3 flex flex-wrap gap-2">
-              {SECTION_META.map(({ key, label, weight }) => {
+              {SECTION_META.map(({ key, label, weight, optional }) => {
+                if (optional) {
+                  return (
+                    <span key={key} className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium border bg-slate-50 text-slate-600 border-slate-200">
+                      {label} (Optional)
+                    </span>
+                  );
+                }
                 const pts  = completeness.sections[key] ?? 0;
                 const done = pts >= weight;
                 return (
@@ -160,7 +167,7 @@ export default function ProfileSummaryCard({
             ))}
           </div>
           {pct >= 100 && (
-            <p className="mt-2 text-xs text-green-600 font-medium">✓ Ready to apply</p>
+            <p className="mt-2 text-xs text-green-600 font-medium">✓ Profile complete</p>
           )}
         </div>
 

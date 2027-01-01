@@ -12,6 +12,7 @@ import {
   listCampusPrograms,
 } from "../../campus/api/campus";
 import { API, authHeaders } from "../../../shared/api/client";
+import { getApplicants } from "../../admissions/api";
 
 const CampusAdminContext = createContext(null);
 
@@ -41,6 +42,7 @@ export function CampusAdminProvider({
   const [programs, setPrograms] = useState([]);
   const [loadingCampus, setLoadingCampus] = useState(true);
   const [hostelRequestCount, setHostelRequestCount] = useState(0);
+  const [applicantCount, setApplicantCount] = useState(0);
 
   const [drawer, setDrawer] = useState(null); // { title, content }
 
@@ -106,6 +108,20 @@ export function CampusAdminProvider({
     return () => clearInterval(interval);
   }, [refreshHostelRequestCount, ownerUid]);
 
+  // Badge and bell: applications the campus has not looked at yet.
+  const campusId = campus?.id;
+  const refreshApplicantCount = useCallback(async () => {
+    if (!campusId) return;
+    const { ok, data } = await getApplicants(campusId, { status: "submitted" });
+    if (ok) setApplicantCount(data.counts.submitted);
+  }, [campusId]);
+
+  useEffect(() => {
+    refreshApplicantCount();
+    const interval = setInterval(refreshApplicantCount, 30000);
+    return () => clearInterval(interval);
+  }, [refreshApplicantCount]);
+
   const refetch = useCallback(() => {
     fetchCampus();
   }, [fetchCampus]);
@@ -141,6 +157,8 @@ export function CampusAdminProvider({
         loadingCampus,
         hostelRequestCount,
         setHostelRequestCount,
+        applicantCount,
+        refreshApplicantCount,
         refetch,
         ownerUid,
 

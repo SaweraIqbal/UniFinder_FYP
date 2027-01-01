@@ -76,6 +76,10 @@ export default function PersonalInfoSection({ profile, onProfileSaved, onEditCha
     blood_group:       src.blood_group       || "",
     disability_notes:  src.disability_notes  || "",
     guardian_contact:  src.guardian_contact  || "",
+    whatsapp:          src.whatsapp          || "",
+    father_cnic:       src.father_cnic       || "",
+    father_occupation: src.father_occupation || "",
+    mailing_address:   src.mailing_address   || "",
     photo_url:         src.photo_url         || "",
     cnic_doc_url:      src.cnic_doc_url      || "",
     username:          src.username          || "",
@@ -142,6 +146,7 @@ export default function PersonalInfoSection({ profile, onProfileSaved, onEditCha
     if (!form.domicile_district?.trim()) errs.domicile_district = "Required";
     if (!form.address?.trim())           errs.address           = "Required";
     if (!form.city?.trim())              errs.city              = "Required";
+    if (form.father_cnic && !form.father_cnic.startsWith("X") && !/^\d{13}$/.test(form.father_cnic.replace(/-/g, ""))) errs.father_cnic = "Format: 12345-1234567-1";
     return errs;
   };
 
@@ -298,6 +303,22 @@ export default function PersonalInfoSection({ profile, onProfileSaved, onEditCha
           <Field label={PERSONAL_FIELD_LABELS.city} required error={errors.city}>
             <Input value={form.city} onChange={(e) => set("city", e.target.value)}
               placeholder="Current city" error={errors.city} />
+          </Field>
+
+          {/* Optional: used to fill the admission form */}
+          <Field label="Father's CNIC (optional)" error={errors.father_cnic}>
+            <Input value={form.father_cnic} onChange={(e) => set("father_cnic", e.target.value)}
+              placeholder="12345-1234567-1" error={errors.father_cnic} disabled={fetchingEdit} />
+          </Field>
+          <Field label="Father's Occupation (optional)">
+            <Input value={form.father_occupation} onChange={(e) => set("father_occupation", e.target.value)} />
+          </Field>
+          <Field label="WhatsApp Number (optional)">
+            <Input value={form.whatsapp} onChange={(e) => set("whatsapp", e.target.value)} />
+          </Field>
+          <Field label="Mailing Address (optional)">
+            <Input value={form.mailing_address} onChange={(e) => set("mailing_address", e.target.value)}
+              placeholder="If different from permanent address" />
           </Field>
 
           {/* Full-width address & Map Pin */}

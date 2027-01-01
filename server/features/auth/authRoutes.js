@@ -25,10 +25,10 @@ const authStrictLimiter = rateLimit({
 
 router.post("/signup", authStrictLimiter, signup);
 router.post("/verify-email/:token", verifyEmail);
-router.post("/resend-verification", resendVerificationEmail);
+router.post("/resend-verification", authStrictLimiter, resendVerificationEmail);
 router.post("/login", authStrictLimiter, login);
-router.post("/forgot-password", forgotPassword);
-router.post("/reset-password", resetPassword);
+router.post("/forgot-password", authStrictLimiter, forgotPassword);
+router.post("/reset-password", authStrictLimiter, resetPassword);
 router.get("/user/:id", verifyToken, getUserById);
 router.post("/Student_profile", verifyToken, authorizeRoles("student"), Student_Profile);
 router.get("/student_profile/:id", verifyToken, authorizeRoles("student"), getStudentProfile);

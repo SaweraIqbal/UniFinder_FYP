@@ -8,6 +8,8 @@ import ProgramRequestsSection from "../components/ProgramRequestsSection";
 import ActivityLogSection from "../components/ActivityLogSection";
 import ProgramsSection from "../components/ProgramsSection";
 import GallerySection from "../components/GallerySection";
+import AdmissionProcedureSection from "../components/AdmissionProcedureSection";
+import ApplicationCountsSection from "../components/ApplicationCountsSection";
 
 function DashboardInner() {
   const { currentPage } = useUniversityAdmin();
@@ -19,6 +21,8 @@ const pages = {
   campuses:              <CampusApprovalsSection />,
   programs:              <ProgramsSection />,
   "program-requests":    <ProgramRequestsSection />,
+  "admission-procedure": <AdmissionProcedureSection />,
+  applications:          <ApplicationCountsSection />,
   activity:              <ActivityLogSection />,
 };
 

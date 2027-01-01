@@ -24,6 +24,8 @@ import createHostelSchema from "./shared/hostelSchema.js";
 import hostelRoutes from "./features/hostel/hostelRoutes.js";
 import hostelModuleRoutes from "./features/hostel/hostelModuleRoutes.js";
 import hostelProfileRoutes from "./features/hostel/hostelProfileRoutes.js";
+import admissionRoutes from "./features/admissions/admissionRoutes.js";
+import initAdmissionSchema from "./shared/admissionSchema.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -115,6 +117,9 @@ dbReady
       initStudentProfileSchema(db).catch((err) => {
         console.error("Student profile schema initialization failed:", err.message);
       });
+      initAdmissionSchema(db).catch((err) => {
+        console.error("Admission schema initialization failed:", err.message);
+      });
 
       let cleanupInProgress = false;
       const cleanupExpiredSignups = async () => {
@@ -154,6 +159,7 @@ dbReady
   });
 
 app.use("/api/auth", authRoutes);
+app.use("/api", admissionRoutes);
 app.use("/api", dashboardRoutes);
 app.use("/api", registrationRoutes);
 app.use("/api", universityRoutes);

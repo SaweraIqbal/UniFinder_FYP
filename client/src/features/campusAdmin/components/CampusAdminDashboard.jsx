@@ -1,11 +1,12 @@
 import { useState } from "react";
-import { Sidebar, Header, Footer } from "./Layout";
+import { Sidebar, Header } from "./Layout";
 import { useCampusAdmin } from "./CampusAdminContext";
 
 import OverviewPage,          { OverviewActions }          from "./pages/OverviewPage";
 import CampusProfilePage                                   from "./pages/CampusProfilePage";
 import ProgramOfferingsPage from "./pages/ProgramOfferingsPage";
 import ProgramRequestsPage                                 from "./pages/ProgramRequestsPage";
+import ApplicantsPage                                      from "./pages/ApplicantsPage";
 import FacilitiesPage                                      from "./pages/FacilitiesPage";
 import GalleryPage,           { GalleryActions }           from "./pages/GalleryPage";
 import SocietiesPage,         { SocietiesActions }         from "./pages/SocietiesPage";
@@ -32,6 +33,7 @@ function ActivePage({ page, galleryUploadTrigger, societyAddTrigger }) {
     case "campus-profile":    return <CampusProfilePage />;
     case "program-offerings": return <ProgramOfferingsPage />;
     case "program-requests":  return <ProgramRequestsPage />;
+    case "applicants":        return <ApplicantsPage />;
     case "facilities":        return <FacilitiesPage />;
     case "gallery":           return <GalleryPage externalUploadTrigger={galleryUploadTrigger} />;
     case "societies":         return <SocietiesPage externalAddTrigger={societyAddTrigger} />;
@@ -76,7 +78,6 @@ export default function CampusAdminDashboard() {
           </div>
         </main>
 
-        <Footer />
       </div>
     </div>
   );

@@ -2,50 +2,10 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Home, MapPin, WifiOff } from "lucide-react";
 import { API } from "../../../shared/api/client";
+import { getAdmissionStatus } from "../../../shared/utils/admissionStatus";
 
 const CAMPUS_DEFAULT_IMAGE =
   "https://images.unsplash.com/photo-1562774053-701939374585?w=900&auto=format&fit=crop&q=80";
-
-const MS_PER_DAY = 1000 * 60 * 60 * 24;
-
-function startOfDay(date) {
-  const d = new Date(date);
-  d.setHours(0, 0, 0, 0);
-  return d;
-}
-
-export function getAdmissionStatus(campus) {
-
-  const override = campus?.admission_status_override;
-  if (override === "open")    return { type: "open" };
-  if (override === "closed")  return { type: "closed" };
-  if (override === "unknown") return { type: "unknown" };
-
-  if (campus?.admission_open && campus?.admission_close) {
-    const open  = startOfDay(campus.admission_open);
-    const close = startOfDay(campus.admission_close);
-
-    if (!Number.isNaN(open.getTime()) && !Number.isNaN(close.getTime())) {
-      const today = startOfDay(new Date());
-
-      if (today > close) return { type: "closed" };
-
-      if (today >= open) {
-        const daysRemaining = Math.floor((close - today) / MS_PER_DAY);
-        if (daysRemaining <= 14) return { type: "urgent", days: daysRemaining };
-        return { type: "open" };
-      }
-
-      return { type: "upcoming" };
-    }
-  }
-
-  const staticStatus = campus?.admissionStatus;
-  if (staticStatus === "open")   return { type: "open" };
-  if (staticStatus === "closed") return { type: "closed" };
-
-  return { type: "unknown" };
-}
 
 function AdmissionBadge({ campus }) {
   const status = getAdmissionStatus(campus);
@@ -59,9 +19,10 @@ function AdmissionBadge({ campus }) {
     );
   }
 
-  if (status.type === "urgent") {
-    const label = status.days === 0 ? "Closes Today" :
-                  status.days === 1 ? "1 Day Left"   : `${status.days} Days Left`;
+  if (status.type === "closing_soon") {
+    const label = status.daysLeft == null ? "Closing Soon" :
+                  status.daysLeft === 0 ? "Closes Today" :
+                  status.daysLeft === 1 ? "1 Day Left"   : `${status.daysLeft} Days Left`;
     return (
       <span className="inline-flex items-center gap-1 bg-amber-500 text-white text-[11px] font-semibold rounded-full px-2.5 py-0.5">
         <span className="w-1.5 h-1.5 rounded-full bg-white/80 inline-block" />

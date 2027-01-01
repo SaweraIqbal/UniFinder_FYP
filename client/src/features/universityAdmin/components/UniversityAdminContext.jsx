@@ -133,7 +133,12 @@ export function UniversityAdminProvider({
     fetchCampusRequests();
   }, [fetchMe, fetchStats, fetchActivity, fetchCampusRequests]);
 
+  // A page with unsaved edits sets this, so the admin is asked before leaving it.
+  const unsaved = useRef(false);
+  const setUnsaved = useCallback((value) => { unsaved.current = value; }, []);
   const navigateTo = useCallback((page) => {
+    if (unsaved.current && !window.confirm("You have unsaved changes. Leave this page without saving?")) return;
+    unsaved.current = false;
     setCurrentPage(page);
     setNotificationOpen(false);
     setSidebarOpen(false);
@@ -154,6 +159,7 @@ export function UniversityAdminProvider({
 
         currentPage,
         navigateTo,
+        setUnsaved,
         sideSheet,
         openSideSheet,
         closeSideSheet,

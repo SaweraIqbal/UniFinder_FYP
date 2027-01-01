@@ -17,6 +17,10 @@ const VerifyEmail                 = lazy(() => import("../features/auth/pages/Ve
 const ProgramSearchResults        = lazy(() => import("../features/search/pages/ProgramSearchResults"));
 const HomePage                    = lazy(() => import("../features/home/pages/homepage.jsx"));
 const StudentProfile              = lazy(() => import("../features/profile/pages/StudentProfile.jsx"));
+const ApplyPage                   = lazy(() => import("../features/admissions/pages/ApplyPage.jsx"));
+const MyApplicationsPage          = lazy(() => import("../features/admissions/pages/MyApplicationsPage.jsx"));
+const ApplicationDetailPage       = lazy(() => import("../features/admissions/pages/ApplicationDetailPage.jsx"));
+const PrintApplicationPage        = lazy(() => import("../features/admissions/pages/PrintApplicationPage.jsx"));
 const UniversityDetailPage        = lazy(() => import("../features/university/pages/UniversityDetailPage.jsx"));
 const CampusDetailPage            = lazy(() => import("../features/campus/pages/CampusDetailPage.jsx"));
 const CompareCampusesPage         = lazy(() => import("../features/campus/pages/CompareCampusesPage.jsx"));
@@ -187,6 +191,9 @@ function App() {
                   </ProtectedRouteEager>
                 }
               />
+              <Route path="/apply/:campusId" element={<ProtectedRouteEager role="student"><ApplyPage /></ProtectedRouteEager>} />
+              <Route path="/applications" element={<ProtectedRouteEager role="student"><MyApplicationsPage /></ProtectedRouteEager>} />
+              <Route path="/applications/:id" element={<ProtectedRouteEager role="student"><ApplicationDetailPage /></ProtectedRouteEager>} />
               {/* ── Guest browsing enabled (mandatory login DISABLED — comment
                   back in to re-enable) ──────────────────────────────────────
                   Guest users can now browse campuses, university profiles and
@@ -232,6 +239,9 @@ function App() {
               <Route path="/hostels" element={<HostelListingPage />} />
               <Route path="/hostels/:id" element={<HostelDetailPage />} />
             </Route>
+
+            {/* Outside Layout, so the printed form has no navbar or footer */}
+            <Route path="/applications/:id/print" element={<ProtectedRouteEager role="student"><PrintApplicationPage /></ProtectedRouteEager>} />
 
             <Route
               path="/hostel/dashboard"

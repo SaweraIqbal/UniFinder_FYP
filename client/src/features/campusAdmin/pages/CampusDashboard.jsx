@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate, Navigate } from "react-router-dom";
 import { Loader2 } from "lucide-react";
-import { getMyCampusRequest } from "../../campus/api/campus";
 import { API, authHeaders } from "../../../shared/api/client";
 import { CampusAdminProvider } from "../components/CampusAdminContext";
 import CampusAdminDashboard from "../components/CampusAdminDashboard";
@@ -23,6 +22,7 @@ export default function CampusDashboard() {
 
   const [request, setRequest] = useState(undefined);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
 
   const handleLogout = () => {
     const name = (userObj.name || "").split(" ")[0];
@@ -41,22 +41,26 @@ export default function CampusDashboard() {
 
     fetch(`${API}/api/campus-registrations/mine`, { headers: authHeaders() })
       .then(async (res) => {
-        if (res.ok) {
-          const json = await res.json();
-          if (json?.data) return json.data;
-        }
-        return getMyCampusRequest(uid);
+        if (!res.ok) throw new Error("registration lookup failed");
+        setRequest((await res.json())?.data ?? null);
       })
-      .then((data) => setRequest(data ?? null))
-      .catch(() =>
-        getMyCampusRequest(uid)
-          .then((data) => setRequest(data ?? null))
-          .catch(() => setRequest(null))
-      )
+      .catch(() => setFailed(true))
       .finally(() => setLoading(false));
   }, [uid, navigate]); // Bug 12 fix: navigate added to deps
 
   if (!uid) return null;
+
+  // A server error is not "no registration": do not send the admin to the register page.
+  if (failed) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex flex-col items-center justify-center gap-4 px-6 text-center">
+        <p className="text-sm text-slate-600">Your campus could not be loaded. Please check your connection.</p>
+        <button type="button" onClick={() => window.location.reload()} className="px-5 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold">
+          Try Again
+        </button>
+      </div>
+    );
+  }
 
   if (loading || request === undefined) {
     return (

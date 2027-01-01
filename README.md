@@ -46,6 +46,15 @@ docs/                      requirements, status report, cleanup report
 package.json               root scripts that run client + server
 ```
 
+## Online admissions
+
+- **University admin** publishes the admission steps (application, fee, entry test, interview, merit list and so on). They appear on the detail page of every campus of that university. This admin sees only the number of applicants at each campus.
+- **Student** opens a campus and chooses Apply Online. The form is filled from the profile, missing details stay empty, and a draft is saved automatically. An entry test is optional.
+- **Campus admin** sees the complete form and documents under Applicants, and updates the status and steps.
+- If a university sets its application to "in person", the student fills the form here and prints it.
+
+The server creates the new tables when it starts. Application documents are stored in `server/private/applications/`, which is not public and not in git. Student emails need the SMTP settings; set `EMAIL_OVERRIDE` while developing so that real people are not emailed.
+
 ## Scripts (run from project root)
 
 | Command | What it does |

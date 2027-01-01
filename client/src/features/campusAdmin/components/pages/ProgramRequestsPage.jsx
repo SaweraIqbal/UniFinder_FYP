@@ -14,7 +14,8 @@ const fmtDate = (iso) => {
 
 const STATUS_MAP = {
   pending:   { variant: "pending",  label: "Pending University Review" },
-  approved:  { variant: "success",  label: "Approved — forwarded to Super Admin" },
+  forwarded: { variant: "pending",  label: "With Super Admin" },
+  approved:  { variant: "success",  label: "Approved" },
   rejected:  { variant: "rejected", label: "Rejected" },
 };
 
@@ -104,7 +105,7 @@ export default function ProgramRequestsPage() {
               </thead>
               <tbody>
                 {requests.map((row) => {
-                  const s = STATUS_MAP[row.status] || { variant:"draft", label: row.status };
+                  const s = STATUS_MAP[row.stage || row.status] || { variant:"draft", label: row.status };
                   return (
                     <tr key={row.id} className="border-b border-slate-100 hover:bg-gray-50 transition-colors" style={{ height:56 }}>
                       <td className="px-4 py-3 font-medium text-slate-800 whitespace-nowrap">{row.program_name}</td>
@@ -116,7 +117,7 @@ export default function ProgramRequestsPage() {
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-2 flex-wrap">
                           <DotPill variant={s.variant} label={s.label} />
-                          {row.rejection_note && (
+                          {(row.rejection_note || row.rejection_reason) && (
                             <div className="relative">
                               <button type="button" onClick={() => setOpenNote(openNote === row.id ? null : row.id)}
                                 className="text-xs text-orange-600 hover:text-orange-700 font-medium underline focus:outline-none">
@@ -132,7 +133,7 @@ export default function ProgramRequestsPage() {
                                         <X className="w-3.5 h-3.5" />
                                       </button>
                                     </div>
-                                    <p className="text-slate-600">{row.rejection_note}</p>
+                                    <p className="text-slate-600">{row.rejection_note || row.rejection_reason}</p>
                                   </div>
                                 </>
                               )}
@@ -166,7 +167,7 @@ export default function ProgramRequestsPage() {
               <FormInput label="Program Name *" placeholder="e.g. BS Artificial Intelligence"
                 value={form.name} onChange={change("name")} />
               <FormSelect label="Level" value={form.level} onChange={change("level")}>
-                {["Undergraduate","MS","MPhil","PhD","Associate Degree"].map((l) => <option key={l}>{l}</option>)}
+                {["Undergraduate","MS","MPhil","PhD","ADP","Diploma"].map((l) => <option key={l}>{l}</option>)}
               </FormSelect>
             </div>
             <div>

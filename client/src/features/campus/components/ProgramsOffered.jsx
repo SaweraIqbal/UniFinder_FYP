@@ -1,5 +1,6 @@
 ﻿import { useMemo, useState } from "react";
 import { Search } from "lucide-react";
+import { formatMinPct } from "../../../shared/utils/eligibility";
 
 const SearchIcon = () => <Search size={15} />
 
@@ -20,7 +21,11 @@ function levelBadge(level) {
   return "bg-orange-50 text-orange-600 border-orange-200";
 }
 
-export default function ProgramsOffered({ programs = [] }) {
+export default function ProgramsOffered({ programs = [], onApply, applyLabel = "Apply" }) {
+  // Tailwind needs the full class names in the source, so both layouts are written out.
+  const columns = onApply
+    ? "md:grid-cols-[1.4fr_0.8fr_0.7fr_1.4fr_84px]"
+    : "md:grid-cols-[1.4fr_0.8fr_0.7fr_1.4fr]";
   const [filter, setFilter] = useState("All");
   const [query, setQuery] = useState("");
 
@@ -40,7 +45,7 @@ export default function ProgramsOffered({ programs = [] }) {
           ? `PKR ${Number(details.semester_fee).toLocaleString()} / Semester`
           : "";
     const eligibility = Array.isArray(details.eligibility)
-      ? details.eligibility.map((item) => [item.qualification, item.minPct && `${item.minPct}% minimum`, item.subjects].filter(Boolean).join(" · ")).filter(Boolean).join("; ")
+      ? details.eligibility.map((item) => [item.qualification, item.minPct && `${formatMinPct(item.minPct)} minimum`, item.subjects].filter(Boolean).join(" · ")).filter(Boolean).join("; ")
       : "";
     const merit = Array.isArray(details.merit)
       ? details.merit.map((item) => item.component && item.weight ? `${item.component} ${item.weight}%` : "").filter(Boolean).join(" · ")
@@ -113,9 +118,9 @@ export default function ProgramsOffered({ programs = [] }) {
       </div>
 
       <div className="rounded-2xl border border-gray-200 overflow-hidden bg-white shadow-sm">
-        <div className="hidden md:grid grid-cols-[1.4fr_0.8fr_0.7fr_1.4fr] px-5 py-3 bg-slate-50/80 border-b border-gray-100">
+        <div className={`hidden md:grid gap-x-4 ${columns} px-5 py-3 bg-slate-50/80 border-b border-gray-100`}>
           {["Program", "Level", "Duration", "Fees"].map((h) => (
-            <span key={h || "apply"} className="text-[11px] font-bold uppercase tracking-widest text-slate-400">{h}</span>
+            <span key={h} className="text-[11px] font-bold uppercase tracking-widest text-slate-400">{h}</span>
           ))}
         </div>
 
@@ -133,14 +138,24 @@ export default function ProgramsOffered({ programs = [] }) {
             </div>
             {group.rows.map((p, idx) => (
               <div key={p.id || p.name}
-                className={`grid grid-cols-1 md:grid-cols-[1.4fr_0.8fr_0.7fr_1.4fr] items-center gap-y-1.5 px-5 py-3.5 hover:bg-orange-50/30 transition-colors duration-150 ${
+                className={`grid grid-cols-1 ${columns} items-center gap-x-4 gap-y-1.5 px-5 py-3.5 hover:bg-orange-50/30 transition-colors duration-150 ${
                   idx !== group.rows.length - 1 ? "border-b border-gray-100" : ""
                 }`}>
                 <span className="text-sm font-semibold text-gray-800">{p.name}</span>
                 <span><span className={`inline-block px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${levelBadge(p.level)}`}>{p.level}</span></span>
                 <span className="text-sm text-gray-500">{p.duration || "Not provided"}</span>
                 <span className="text-sm font-medium text-gray-700">{p.fee || "Not provided"}</span>
-                {p.extras.length > 0 && <p className="md:col-span-4 text-xs leading-relaxed text-gray-500">{p.extras.join(" · ")}</p>}
+                {onApply && (
+                  <span>
+                    {p.id && p.name !== "Program" && (
+                      <button type="button" onClick={() => onApply(p.id)} aria-label={`${applyLabel} for ${p.name}`}
+                        className="w-[84px] py-1.5 rounded-lg border border-orange-500 text-orange-600 text-xs font-semibold hover:bg-orange-500 hover:text-white transition-colors">
+                        {applyLabel}
+                      </button>
+                    )}
+                  </span>
+                )}
+                {p.extras.length > 0 && <p className="md:col-span-full text-xs leading-relaxed text-gray-500">{p.extras.join(" · ")}</p>}
               </div>
             ))}
           </div>

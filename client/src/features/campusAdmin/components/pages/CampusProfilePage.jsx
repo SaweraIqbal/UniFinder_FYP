@@ -8,6 +8,7 @@ import {
 } from "../ui";
 import { useCampusAdmin } from "../CampusAdminContext";
 import { saveCampus } from "../../../campus/api/campus";
+import { getAdmissionStatus } from "../../../../shared/utils/admissionStatus";
 
 const DOC_PRESETS = [
   "Matric Certificate",
@@ -81,18 +82,6 @@ function RadioOption({ name, value, checked, onChange, label }) {
       <span className="text-sm text-slate-700">{label}</span>
     </label>
   );
-}
-
-function admissionStatus(openStr, closeStr) {
-  if (!openStr || !closeStr) return { type: "not_set" };
-  const today = new Date(); today.setHours(0, 0, 0, 0);
-  const open  = new Date(openStr);
-  const close = new Date(closeStr);
-  if (isNaN(open) || isNaN(close)) return { type: "not_set" };
-  if (today > close) return { type: "closed" };
-  const daysLeft = Math.ceil((close - today) / 86400000);
-  if (today >= open) return { type: daysLeft <= 14 ? "closing" : "open", daysLeft };
-  return { type: "not_set" };
 }
 
 function dateInputValue(value) {
@@ -285,13 +274,8 @@ export default function CampusProfilePage() {
   };
 
   const admStatus = useMemo(() => {
-    const ov = form.admission_status_override;
-    if (ov === "open")    return { type: "open",    daysLeft: null };
-    if (ov === "closed")  return { type: "closed" };
-    if (ov === "unknown") return { type: "not_set" };
-
-    return admissionStatus(form.admission_open, form.admission_close);
-  }, [form.admission_open, form.admission_close, form.admission_status_override]);
+    return getAdmissionStatus(form);
+  }, [form]);
 
   const isCoEd = form.gender_policy === "co-education";
 
@@ -749,16 +733,25 @@ export default function CampusProfilePage() {
               </>
             )}
 
-            {admStatus.type === "closing" && (
+            {admStatus.type === "closing_soon" && (
               <>
                 <span className="inline-flex items-center gap-1.5 bg-amber-100 text-amber-700 text-xs font-semibold px-2.5 py-0.5 rounded-full">
                   <span className="w-1.5 h-1.5 rounded-full bg-amber-500 inline-block" />
                   Closing Soon
                 </span>
-                <span className="text-xs text-slate-400">
-                  {admStatus.daysLeft} day{admStatus.daysLeft !== 1 ? "s" : ""} left
-                </span>
+                {admStatus.daysLeft != null && (
+                  <span className="text-xs text-slate-400">
+                    {admStatus.daysLeft} day{admStatus.daysLeft !== 1 ? "s" : ""} left
+                  </span>
+                )}
               </>
+            )}
+
+            {admStatus.type === "upcoming" && (
+              <span className="inline-flex items-center gap-1.5 bg-indigo-100 text-indigo-700 text-xs font-semibold px-2.5 py-0.5 rounded-full">
+                <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 inline-block" />
+                Opening Soon
+              </span>
             )}
 
             {admStatus.type === "closed" && (
@@ -775,7 +768,7 @@ export default function CampusProfilePage() {
               </>
             )}
 
-            {admStatus.type === "not_set" && (
+            {admStatus.type === "unknown" && (
               <span className="text-xs text-slate-400 italic">
                 {form.admission_status_override === "unknown"
                   ? "Unknown (manually set)"

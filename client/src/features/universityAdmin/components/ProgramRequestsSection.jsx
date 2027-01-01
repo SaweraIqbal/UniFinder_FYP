@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, Plus, X } from "lucide-react";
 import { useUniversityAdmin } from "./UniversityAdminContext";
 import { EmptyState, PageHeader, StatusChip } from "./ui";
 import { API, authHeaders } from "../../../shared/api/client";
+import CampusRequestsTab from "./CampusRequestsTab";
 
 const LEVELS = ["Undergraduate", "MS", "MPhil", "PhD", "ADP", "Diploma"];
 
@@ -157,7 +158,7 @@ export default function ProgramRequestsSection() {
   const LIMIT = 20;
 
   const loadRequests = useCallback(async () => {
-    if (!sessionStorage.getItem("token")) return;
+    if (!sessionStorage.getItem("token") || activeTab === "campuses") return;
     setLoading(true);
     try {
       const { ok, data } = await apiFetchRequests({ status: activeTab, page, limit: LIMIT });
@@ -186,6 +187,7 @@ export default function ProgramRequestsSection() {
     { id: "pending",  label: "Pending"  },
     { id: "approved", label: "Approved" },
     { id: "rejected", label: "Rejected" },
+    { id: "campuses", label: "From Campuses" },
   ];
 
   return (
@@ -215,7 +217,7 @@ export default function ProgramRequestsSection() {
         />
       )}
 
-      <div className="flex gap-1 bg-gray-100 rounded-xl p-1 w-fit">
+      <div className="flex flex-wrap gap-1 bg-gray-100 rounded-xl p-1 w-fit">
         {TABS.map((t) => (
           <button
             key={t.id}
@@ -230,7 +232,9 @@ export default function ProgramRequestsSection() {
         ))}
       </div>
 
-      {loading ? (
+      {activeTab === "campuses" ? (
+        <CampusRequestsTab />
+      ) : loading ? (
         <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-8 space-y-3">
           {[1,2,3].map((i) => (
             <div key={i} className="h-14 rounded-xl bg-slate-100 animate-pulse" />

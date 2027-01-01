@@ -6,11 +6,13 @@ import {
   FileText,
   GraduationCap,
   LayoutDashboard,
+  ListOrdered,
   LogOut,
   MapPin,
   Menu,
   X,
   Images,
+  Users,
 } from "lucide-react";
 import logo from "../../../assets/Logo.png";
 import { useUniversityAdmin } from "./UniversityAdminContext";
@@ -24,6 +26,8 @@ const NAV_ITEMS = [
   { page: "gallery", label: "Gallery", Icon: Images },
   { page: "programs", label: "Programs", Icon: BookOpen },
   { page: "program-requests", label: "Program Requests", Icon: FileText, badgeKey: "programRequest" },
+  { page: "admission-procedure", label: "Admission Procedure", Icon: ListOrdered },
+  { page: "applications", label: "Applications", Icon: Users },
   { page: "activity", label: "Activity Log", Icon: BarChart3 },
 ];
 
@@ -43,7 +47,8 @@ function SidebarNav() {
   } = useUniversityAdmin();
 
   const pendingCampus   = campusRequests.filter(isPendingCampusReview).length;
-  const pendingProgReq  = stats?.pending_programs ?? 0;  // real count from /me/stats
+  // own requests waiting for the super admin + campus requests waiting for this admin
+  const pendingProgReq  = (stats?.pending_programs ?? 0) + (stats?.pending_campus_requests ?? 0);
 
   const getBadge = (key) => {
     if (key === "campus")         return pendingCampus;
@@ -355,23 +360,15 @@ export function Header() {
 }
 
 export function Footer() {
-  const syncDate = new Date();
-  syncDate.setDate(syncDate.getDate() - 5);
-  const formatted = syncDate.toLocaleDateString("en-PK", {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  });
+  const { university } = useUniversityAdmin();
+  const synced = university?.last_synced_at && new Date(String(university.last_synced_at).replace(" ", "T"));
+  if (!synced || Number.isNaN(synced.getTime())) return null;
 
   return (
     <footer className="bg-white border-t border-gray-200 px-6 py-2 shrink-0">
-      <div className="flex items-center gap-2">
-        <span className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0" />
-        <p className="text-xs text-slate-400">
-          Last HEC Data Sync:{" "}
-          <span className="tabular-nums text-slate-500">{formatted}</span>
-        </p>
-      </div>
+      <p className="text-xs text-slate-500">
+        Last HEC data sync: {synced.toLocaleDateString("en-PK", { year: "numeric", month: "short", day: "numeric" })}
+      </p>
     </footer>
   );
 }

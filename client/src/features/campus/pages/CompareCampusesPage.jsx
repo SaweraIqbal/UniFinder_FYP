@@ -1,3 +1,5 @@
+import { ADMISSION_STATUS_LABEL, getAdmissionStatus } from "../../../shared/utils/admissionStatus";
+import { formatMinPct } from "../../../shared/utils/eligibility";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
@@ -487,7 +489,7 @@ function FeeAndPrograms({ campuses, selectedProgram, onProgramChange }) {
               const totalCharges = totalSemesterCharges(entry);
               const d  = entry.details || {};
               const eligibility = Array.isArray(d.eligibility)
-                ? d.eligibility.map((e) => [e.qualification, e.minPct && `${e.minPct}%`].filter(Boolean).join(" · ")).join("; ")
+                ? d.eligibility.map((e) => [e.qualification, formatMinPct(e.minPct)].filter(Boolean).join(" · ")).join("; ")
                 : null;
               const entryTest = d.entryTest && d.entryTest !== "None" ? d.entryTest : null;
               return (
@@ -1033,13 +1035,9 @@ function scoreCampuses(campuses, priorityKey, userCoords, selectedProgram) {
   switch (priorityKey) {
     case "admission_open": {
       return campuses.map((c) => {
-        const s    = c.admission_status_override;
-        const open = s === "open" || s === "closing_soon";
-        if (open)        return { campusId: c.id, score: 100, detail: s === "closing_soon" ? "Closing soon" : "Open" };
-        if (!open && s)  return { campusId: c.id, score: 0,   detail: "Closed" };
-        const now = new Date(), o = c.admission_open ? new Date(c.admission_open) : null, cl = c.admission_close ? new Date(c.admission_close) : null;
-        if (o && cl && now >= o && now <= cl) return { campusId: c.id, score: 100, detail: "Open" };
-        return { campusId: c.id, score: 0, detail: "Closed / unknown" };
+        const { type } = getAdmissionStatus(c);
+        const open = type === "open" || type === "closing_soon";
+        return { campusId: c.id, score: open ? 100 : 0, detail: ADMISSION_STATUS_LABEL[type] };
       });
     }
     case "lowest_fee": {
@@ -1539,12 +1537,10 @@ export default function CompareCampusesPage() {
     { label: "Class Arrangement", values: campuses.map((c) => dash(c.class_arrangement)) },
     { label: "Students Enrolled", values: campuses.map((c) => dash(c.students)) },
     { label: "Admission Status",  values: campuses.map((c) => {
-        const s = c.admission_status_override;
-        if (!s) return "—";
-        return s === "open"     ? <span className="text-emerald-600 font-semibold">Open</span>
-             : s === "closed"   ? <span className="text-red-500 font-semibold">Closed</span>
-             : s === "upcoming" ? <span className="text-amber-600 font-semibold">Upcoming</span>
-             : <span className="capitalize">{s}</span>;
+        const { type } = getAdmissionStatus(c);
+        if (type === "unknown") return "—";
+        const color = { open: "text-emerald-600", closing_soon: "text-amber-600", upcoming: "text-indigo-600", closed: "text-red-500" }[type];
+        return <span className={`${color} font-semibold`}>{ADMISSION_STATUS_LABEL[type]}</span>;
       })
     },
   ];

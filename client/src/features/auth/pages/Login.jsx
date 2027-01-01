@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
 import emailIcon from "../../../assets/email.png";
 import passwordIcon from "../../../assets/password.png";
@@ -8,10 +8,12 @@ import google from "../../../assets/google.png";
 
 import { useAuth } from "../AuthContext";
 import { setFlash } from "../../../shared/utils/flash";
+import { safeReturnTo } from "../../../shared/utils/returnTo";
 import { API, resendVerificationEmail } from "../../../shared/api/client";
 
 function Login() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { login } = useAuth();
   const [loading, setLoading] = useState(false);
   const [showPass, setShowPass] = useState(false);
@@ -101,7 +103,7 @@ function Login() {
         if (role === "admin") {
           navigate("/admin/dashboard", { replace: true });
         } else if (role === "student") {
-          navigate("/homepage", { replace: true });
+          navigate(safeReturnTo(location.state?.from, role) || "/homepage", { replace: true });
         } else if (role === "university") {
           navigate("/university/dashboard", { replace: true });
         } else if (role === "campus") {

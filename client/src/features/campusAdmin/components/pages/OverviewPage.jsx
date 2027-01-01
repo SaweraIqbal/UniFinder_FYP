@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Award, BookOpen, BedDouble, Clock, CheckCircle2, AlertTriangle, ArrowRight, RefreshCw } from "lucide-react";
+import { Award, BookOpen, ClipboardList, BedDouble, Clock, CheckCircle2, AlertTriangle, ArrowRight, RefreshCw } from "lucide-react";
 import { Card, SecondaryBtn, ProgressBar, SectionTitle } from "../ui";
 import { useCampusAdmin } from "../CampusAdminContext";
 import { getCampusOverviewStats, getCampusActivity } from "../../../campus/api/campus";
@@ -117,7 +117,10 @@ export default function OverviewPage() {
         </div>
       </Card>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+        <button type="button" onClick={() => navigateTo("applicants")} className="grid text-left col-span-2 lg:col-span-1">
+          <KpiCard icon={ClipboardList} label="Applicants" value={stats ? stats.applicants_count : null} />
+        </button>
         <KpiCard icon={BookOpen} label="Program Offerings" value={stats ? stats.programs_count : null} />
         <KpiCard icon={Award}    label="Gallery Images"    value={stats ? stats.images_count   : null} />
         <KpiCard icon={BedDouble} label="Linked Hostels"  value={stats ? stats.linked_hostels  : null} />

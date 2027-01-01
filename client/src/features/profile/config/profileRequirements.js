@@ -2,10 +2,10 @@
  * profileRequirements.js  — Single source of truth for all profile rules.
  *
  * Sections (always 4, all levels):
- *   1. Personal Information   — 25 pts
- *   2. Academic Records       — 40 pts
- *   3. Entry Test Scores      — 25 pts
- *   4. Admission Preferences  — 10 pts
+ *   1. Personal Information   — 35 pts
+ *   2. Academic Records       — 50 pts
+ *   3. Entry Test Scores      — optional, no points (many universities test after applying)
+ *   4. Admission Preferences  — 15 pts
  *
  * Research Profile and References are removed from the student profile page.
  * Those data models still exist in the DB but are not surfaced here.
@@ -16,10 +16,10 @@ export const LEVELS = ["ADP", "BS", "MS", "MPhil", "PhD"];
 
 // ── Section weights (must sum to 100) ─────────────────────────────────────────
 export const SECTION_WEIGHTS = {
-  personal:    25,
-  academic:    40,
-  tests:       25,
-  preferences: 10,
+  personal:    35,
+  academic:    50,
+  tests:       0,
+  preferences: 15,
 };
 
 // ── Personal Information ──────────────────────────────────────────────────────
@@ -85,22 +85,18 @@ export const ACADEMIC_LEVEL_LABELS = {
 
 // ── Entry Test Scores ─────────────────────────────────────────────────────────
 /**
- * Per-level test requirement policy:
- *   - ADP   → optional (no tests required; section auto-completes)
- *   - BS    → at least 1 test from UG_TEST_TYPES required
- *   - MS    → at least 1 test from GRAD_TEST_TYPES required
- *   - MPhil → at least 1 test from GRAD_TEST_TYPES required
- *   - PhD   → at least 1 test from PHD_TEST_TYPES required
+ * Entry tests are optional for every level. The group only decides which
+ * test types are offered in the dropdown.
  */
 export const TEST_POLICY = {
-  ADP:   { required: false, minCount: 0, group: "ug" },
-  BS:    { required: true,  minCount: 1, group: "ug" },
-  MS:    { required: true,  minCount: 1, group: "grad" },
-  MPhil: { required: true,  minCount: 1, group: "grad" },
-  PhD:   { required: true,  minCount: 1, group: "phd" },
+  ADP:   { group: "ug" },
+  BS:    { group: "ug" },
+  MS:    { group: "grad" },
+  MPhil: { group: "grad" },
+  PhD:   { group: "phd" },
 };
 
-/** Tests that satisfy the BS requirement (at least one needed) */
+/** Tests offered for ADP and BS */
 export const UG_TEST_TYPES = [
   "MDCAT",
   "ECAT",
@@ -112,7 +108,7 @@ export const UG_TEST_TYPES = [
   "Other",
 ];
 
-/** Tests that satisfy the MS/MPhil requirement */
+/** Tests offered for MS and MPhil */
 export const GRAD_TEST_TYPES = [
   "GAT General",
   "HAT",
@@ -120,7 +116,7 @@ export const GRAD_TEST_TYPES = [
   "Other",
 ];
 
-/** Tests that satisfy the PhD requirement */
+/** Tests offered for PhD */
 export const PHD_TEST_TYPES = [
   "GAT Subject",
   "GRE",
@@ -159,22 +155,11 @@ export const TEST_HINTS = {
  */
 export const getTestTypesForLevel = (level) => {
   const policy = TEST_POLICY[level];
-  if (!policy || !policy.required) return ALL_TEST_TYPES; // ADP: show all, all optional
+  if (!policy || level === "ADP") return ALL_TEST_TYPES;
   if (policy.group === "ug")   return UG_TEST_TYPES;
   if (policy.group === "grad") return GRAD_TEST_TYPES;
   if (policy.group === "phd")  return PHD_TEST_TYPES;
   return ALL_TEST_TYPES;
-};
-
-/**
- * Returns true when a student's test score list satisfies the requirement
- * for the given target level.
- */
-export const isTestSectionComplete = (testScores = [], level) => {
-  const policy = TEST_POLICY[level];
-  if (!policy || !policy.required) return true; // ADP — always complete
-  const allowedTypes = getTestTypesForLevel(level);
-  return testScores.filter((s) => allowedTypes.includes(s.test_type)).length >= policy.minCount;
 };
 
 // ── Profile Completion Calculator (frontend) ──────────────────────────────────
@@ -194,21 +179,20 @@ export const isTestSectionComplete = (testScores = [], level) => {
 export const computeCompletionClient = (profile, academicRecs, testScores, preferences, level) => {
   const lv = level || profile?.target_level || "BS";
 
-  // ── Personal (25 pts) ───────────────────────────────────────────────────────
+  // ── Personal (35 pts) ───────────────────────────────────────────────────────
   const personalDone = PERSONAL_REQUIRED_FIELDS.filter((f) => Boolean(profile?.[f])).length;
   const personalPts  = Math.round((personalDone / PERSONAL_REQUIRED_FIELDS.length) * SECTION_WEIGHTS.personal);
 
-  // ── Academic (40 pts) ───────────────────────────────────────────────────────
+  // ── Academic (50 pts) ───────────────────────────────────────────────────────
   const required     = ACADEMIC_REQUIRED_TYPES[lv] || ["Matric", "Intermediate"];
   const presentTypes = (academicRecs || []).map((r) => r.level_type);
   const academicDone = required.filter((t) => presentTypes.includes(t)).length;
   const academicPts  = Math.round((academicDone / required.length) * SECTION_WEIGHTS.academic);
 
-  // ── Tests (25 pts) ──────────────────────────────────────────────────────────
-  const testComplete = isTestSectionComplete(testScores, lv);
-  const testPts      = testComplete ? SECTION_WEIGHTS.tests : 0;
+  // ── Tests: optional, no points ──────────────────────────────────────────────
+  const testPts = SECTION_WEIGHTS.tests;
 
-  // ── Preferences (10 pts) ───────────────────────────────────────────────────
+  // ── Preferences (15 pts) ───────────────────────────────────────────────────
   const prefsPts = preferences ? SECTION_WEIGHTS.preferences : 0;
 
   const total = Math.min(personalPts + academicPts + testPts + prefsPts, 100);
@@ -224,7 +208,7 @@ export const computeCompletionClient = (profile, academicRecs, testScores, prefe
     // Convenience flags
     isPersonalComplete:    personalPts  === SECTION_WEIGHTS.personal,
     isAcademicComplete:    academicPts  === SECTION_WEIGHTS.academic,
-    isTestsComplete:       testPts      === SECTION_WEIGHTS.tests,
+    isTestsComplete:       (testScores || []).length > 0,
     isPreferencesComplete: prefsPts     === SECTION_WEIGHTS.preferences,
     missingAcademic:       required.filter((t) => !presentTypes.includes(t)),
   };

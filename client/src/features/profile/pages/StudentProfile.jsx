@@ -16,6 +16,7 @@
  * persisted % stays in sync with the DB.
  */
 import { useState, useEffect, useCallback } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import "react-toastify/dist/ReactToastify.css";
 
 import {
@@ -26,7 +27,7 @@ import {
   fetchTestScores,
   fetchPreferences,
 } from "../api/studentProfile.js";
-import { computeCompletionClient } from "../config/profileRequirements.js";
+import { computeCompletionClient, SECTION_WEIGHTS } from "../config/profileRequirements.js";
 import { fileUrl } from "../../../shared/api/client.js";
 import { useAuth } from "../../auth/AuthContext.jsx";
 
@@ -41,12 +42,21 @@ import AdmissionPreferencesSection from "../components/sections/AdmissionPrefere
 const SECTIONS = [
   { id: "personal",    label: "Personal Information" },
   { id: "academic",    label: "Academic Records" },
-  { id: "tests",       label: "Entry Test Scores" },
+  { id: "tests",       label: "Entry Test Scores (Optional)" },
   { id: "preferences", label: "Admission Preferences" },
 ];
 
 export default function StudentProfile() {
   const { updateUser } = useAuth();
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+
+  // Came from a campus page: go back to it. Otherwise the student picks a campus first.
+  // No 100% rule here: the admission form asks for whatever the profile is missing.
+  const handleApply = () => {
+    const campusId = searchParams.get("campus");
+    navigate(campusId ? `/campus-detail?id=${encodeURIComponent(campusId)}` : "/homepage");
+  };
 
   // ── Core data ──────────────────────────────────────────────────────────────
   const [profile,      setProfile]      = useState(null);
@@ -194,7 +204,6 @@ export default function StudentProfile() {
   }
 
   const pct = completeness?.percentage ?? 0;
-  const isProfileComplete = pct >= 100;
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -243,8 +252,9 @@ export default function StudentProfile() {
               <ul className="py-1">
                 {SECTIONS.map(({ id, label }) => {
                   const sectionPts = completeness?.sections?.[id];
-                  const maxPts = { personal: 25, academic: 40, tests: 25, preferences: 10 }[id];
-                  const done = sectionPts != null && maxPts != null && sectionPts >= maxPts;
+                  const done = id === "tests"
+                    ? testScores.length > 0
+                    : sectionPts != null && sectionPts >= SECTION_WEIGHTS[id];
                   return (
                     <li key={id}>
                       <button
@@ -275,18 +285,14 @@ export default function StudentProfile() {
                 })}
               </ul>
 
-              {/* Apply button — enabled only at 100% */}
               <div className="px-3 pb-3 pt-2 border-t border-slate-100">
+                <p className="text-xs text-slate-500 mb-2">Profile {pct}% complete</p>
                 <button
                   type="button"
-                  disabled={!isProfileComplete}
-                  title={isProfileComplete ? "Apply to University" : `Complete your profile to apply (${pct}% done)`}
-                  className={`w-full px-3 py-2 rounded-xl text-xs font-semibold transition-colors
-                    ${isProfileComplete
-                      ? "bg-orange-500 text-white hover:bg-orange-600 cursor-pointer"
-                      : "bg-slate-100 text-slate-400 cursor-not-allowed"}`}
+                  onClick={handleApply}
+                  className="w-full px-3 py-2 rounded-xl text-xs font-semibold bg-orange-500 text-white hover:bg-orange-600 transition-colors"
                 >
-                  {isProfileComplete ? "Apply to University →" : `${pct}% — Profile Incomplete`}
+                  Apply to University →
                 </button>
               </div>
             </nav>
@@ -321,13 +327,10 @@ export default function StudentProfile() {
             <div className="lg:hidden">
               <button
                 type="button"
-                disabled={!isProfileComplete}
-                className={`w-full py-3 rounded-2xl text-sm font-semibold transition-colors
-                  ${isProfileComplete
-                    ? "bg-orange-500 text-white hover:bg-orange-600"
-                    : "bg-slate-100 text-slate-400 cursor-not-allowed"}`}
+                onClick={handleApply}
+                className="w-full py-3 rounded-2xl text-sm font-semibold bg-orange-500 text-white hover:bg-orange-600 transition-colors"
               >
-                {isProfileComplete ? "Apply to University →" : `Complete profile to apply (${pct}%)`}
+                Apply to University →
               </button>
             </div>
           </main>

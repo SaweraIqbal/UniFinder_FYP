@@ -256,7 +256,14 @@ export const getMyStats = async (req, res) => {
       [uid, req.user.id],
     );
 
+    const [campusRequests] = await q(
+      `SELECT COUNT(*) AS n FROM campus_program_requests r JOIN campuses c ON c.id = r.campus_id
+       WHERE c.university_id = ? AND r.status = 'pending'`,
+      [uid],
+    );
+
     return res.json({
+      pending_campus_requests: Number(campusRequests?.n || 0),
       campus_count:     uni.campus_count ?? 0,
       active_students:  uni.active_students ?? 0,
       program_count:    Number(p.total || 0),

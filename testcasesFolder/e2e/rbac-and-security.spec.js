@@ -39,8 +39,8 @@ test.describe("RBAC & Security (Real Browser)", () => {
   test("API enforces 401 unauthenticated, 403 cross-user, and 404 on private/document static paths", async ({ page, request }) => {
     // Unauthenticated -> 401
     for (const endpoint of [
-      "/api/campus/request/any-uid",
-      "/api/campus/requests/owner/any-owner",
+      "/api/student/applications",
+      "/api/universities/me/application-counts",
       "/api/campus/any-uid/profile",
       "/api/university/any-uid/profile",
       "/api/student/profile",

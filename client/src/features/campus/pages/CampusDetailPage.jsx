@@ -15,6 +15,11 @@ import {
   ZoomIn,
 } from "lucide-react";
 import { CAMPUS_DEFAULT_IMAGE, getCampusDetail } from "../api/campus";
+import { useAuth } from "../../auth/AuthContext";
+import { getAdmissionProcedure } from "../../admissions/api";
+import { applicationMode, formatDay, levelGroup } from "../../admissions/constants";
+import AdmissionProcedure from "../../admissions/components/AdmissionProcedure";
+import { getAdmissionStatus } from "../../../shared/utils/admissionStatus";
 import { fileUrl } from "../../../shared/api/client";
 import { sectorLabel } from "../../../shared/components/heroSection";
 import ProgramsOffered from "../components/ProgramsOffered";
@@ -128,11 +133,13 @@ function HeroSection({ campus, heroImage, onBack }) {
   const location = [campus.area, campus.city, campus.province]
     .filter(Boolean)
     .join(", ");
-  const isMain =
+  // Boolean(): is_main is 0 or 1 from MySQL, and React would print the 0 on the banner.
+  const isMain = Boolean(
     campus.isMain ||
     campus.campusCategory === "Main Campus" ||
     campus._mainFlag ||
-    campus.is_main;
+    campus.is_main
+  );
   const sector = sectorLabel(campus.sector || campus.universityType || "");
   const hecRank = campus.hec_rank ?? campus.hecRank ?? campus.ranking;
   const title = campus.university_name
@@ -339,10 +346,11 @@ const TAB_IDS = [
   "hostels",
 
 ];
-function Tabs({ active, setActive }) {
+function Tabs({ active, setActive, action }) {
   return (
-    <div className="sticky top-0 z-40 bg-white border-b border-gray-200 overflow-x-auto">
-      <div className="max-w-6xl mx-auto px-5 md:px-6 lg:px-8 flex gap-1">
+    <div className="sticky top-[60px] z-40 bg-white border-b border-gray-200">
+      <div className="max-w-6xl mx-auto px-5 md:px-6 lg:px-8 flex flex-col-reverse sm:flex-row sm:items-center sm:gap-4">
+        <div className="flex gap-1 overflow-x-auto min-w-0 sm:flex-1">
         {TAB_IDS.map((id) => (
           <button
             key={id}
@@ -359,6 +367,8 @@ function Tabs({ active, setActive }) {
             })[id] || id.charAt(0).toUpperCase() + id.slice(1)}
           </button>
         ))}
+        </div>
+        {action}
       </div>
     </div>
   );
@@ -794,17 +804,6 @@ function OverviewTab({ campus }) {
   );
 }
 
-function AdmissionsTab() {
-  return (
-    <div className="max-w-6xl mx-auto px-5 md:px-6 lg:px-8 py-10">
-      <div className="border-y border-gray-200 py-10 text-center">
-        <h2 className="text-xl font-bold text-gray-800">Admission Procedure</h2>
-        <p className="text-sm text-gray-500 mt-2">Coming soon</p>
-      </div>
-    </div>
-  );
-}
-
 function formatCampusDate(value) {
   if (!value) return "";
   const date = new Date(`${String(value).slice(0, 10)}T00:00:00`);
@@ -956,13 +955,22 @@ export default function CampusDetailPage() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const id = params.get("id");
-  const requestedTab = params.get("tab") === "societies" ? "societies" : "overview";
+  const requestedTab = TAB_IDS.includes(params.get("tab")) ? params.get("tab") : "overview";
+  const { user } = useAuth();
   const [campus,    setCampus]    = useState(null);
   const [loading,   setLoading]   = useState(true);
   const [apiError,  setApiError]  = useState(false);
-  const [activeTab, setActiveTab] = useState(() =>
-    params.get("tab") === "societies" ? "societies" : "overview"
-  );
+  const [activeTab, setActiveTab] = useState(requestedTab);
+  const [procedure, setProcedure] = useState({ steps: null, accepts: true, failed: false });
+
+  useEffect(() => {
+    if (!id) return undefined;
+    let alive = true;
+    getAdmissionProcedure(id).then(({ ok, data }) => {
+      if (alive) setProcedure(ok ? { steps: data.steps, accepts: data.accepts_applications, failed: false } : { steps: null, accepts: true, failed: true });
+    });
+    return () => { alive = false; setProcedure({ steps: null, accepts: true, failed: false }); };
+  }, [id]);
 
   useEffect(() => {
     if (!id) {
@@ -1082,14 +1090,40 @@ export default function CampusDetailPage() {
       campus.university_banner
     ) || CAMPUS_DEFAULT_IMAGE;
 
+  // Only students apply. A guest is sent to login by the /apply route and comes back after it.
+  const canApply = !user || user.role === "student";
+  const admission = getAdmissionStatus(campus).type;
+  const openForm = (programId) =>
+    navigate(`/apply/${encodeURIComponent(campus.id)}${programId ? `?program=${encodeURIComponent(programId)}` : ""}`);
+  // The mode can differ by level, so the main button says "in person" only when every level is physical.
+  const levels = [...new Set((campus.programs || []).map((p) => levelGroup(p.level)))];
+  const modes = new Set(levels.map((group) => applicationMode(procedure.steps, group)));
+  const physicalOnly = modes.size === 1 && modes.has("physical");
+  const formOpen = canApply && procedure.accepts && admission !== "closed" && admission !== "upcoming";
+  const note = (text) => <p className="shrink-0 pt-3 sm:pt-0 text-sm font-medium text-gray-600">{text}</p>;
+  let applyAction = null;
+  if (canApply && admission === "closed") applyAction = note("Admissions closed");
+  else if (canApply && admission === "upcoming") applyAction = note(campus.admission_open && !campus.admission_status_override ? `Admissions open ${formatDay(campus.admission_open)}` : "Admissions opening soon");
+  else if (canApply && !procedure.accepts) applyAction = note("Not accepting online applications yet");
+  else if (canApply) {
+    applyAction = (
+      <div className="shrink-0 flex items-center gap-4 pt-3 sm:pt-0">
+        {physicalOnly && <button type="button" onClick={() => setActiveTab("admission-procedure")} className="text-sm font-semibold text-orange-600 hover:text-orange-700">How to Apply</button>}
+        <button type="button" onClick={() => openForm()} className="flex-1 sm:flex-none px-5 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold transition-colors">
+          {physicalOnly ? "Fill and Print Form" : "Apply Online"}
+        </button>
+      </div>
+    );
+  }
+
   const renderTab = () => {
     switch (activeTab) {
       case "overview":
         return <OverviewTab campus={campus} />;
       case "programs":
-        return <ProgramsOffered programs={campus.programs || []} />;
+        return <ProgramsOffered programs={campus.programs || []} onApply={formOpen ? openForm : undefined} applyLabel={physicalOnly ? "Fill Form" : "Apply"} />;
       case "admission-procedure":
-        return <AdmissionsTab />;
+        return <AdmissionProcedure steps={procedure.steps} failed={procedure.failed} />;
       case "admissions-info":
         return <AdmissionsInformationTab campus={campus} />;
       case "scholarships":
@@ -1104,9 +1138,6 @@ export default function CampusDetailPage() {
         return <CampusSocietiesTab societies={campus.societies || []} />;
       case "hostels":
         return <NearbyHostels campusId={campus.id} />;
-      case "admissions":
-        return <AdmissionsTab />;
-
       default:
         return null;
     }
@@ -1124,7 +1155,7 @@ export default function CampusDetailPage() {
         className="-mt-12 sm:-mt-14 relative z-20 pb-4"
       />
       <div className="mt-2">
-        <Tabs active={activeTab} setActive={setActiveTab} />
+        <Tabs active={activeTab} setActive={setActiveTab} action={applyAction} />
         {renderTab()}
       </div>
     </main>

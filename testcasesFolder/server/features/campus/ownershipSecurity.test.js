@@ -35,9 +35,7 @@ test("unauthenticated requests to protected campus and university endpoints retu
   t.after(close);
 
   const cases = [
-    { method: "POST", path: "/api/campus/request", body: { university_id: "u1", campus_name: "Main" } },
-    { method: "GET", path: "/api/campus/request/user-123" },
-    { method: "GET", path: "/api/campus/requests/owner/owner-123" },
+    { method: "POST", path: "/api/campus/program-requests", body: { campus_id: "c1", program_name: "BS CS" } },
     { method: "GET", path: "/api/campus/user-123/profile" },
     { method: "GET", path: "/api/university/user-123/profile" },
   ];
@@ -84,16 +82,6 @@ test("cross-user / non-owner requests to campus and university resources return 
   });
   assert.equal(campusProfileRes.status, 403);
 
-  const campusReqRes = await fetch(`${baseUrl}/api/campus/request/victim-user-id`, {
-    headers: campusHeaders,
-  });
-  assert.equal(campusReqRes.status, 403);
-
-  const ownerReqsRes = await fetch(`${baseUrl}/api/campus/requests/owner/victim-owner-id`, {
-    headers: uniHeaders,
-  });
-  assert.equal(ownerReqsRes.status, 403);
-
   const uniProfileRes = await fetch(`${baseUrl}/api/university/victim-user-id/profile`, {
     headers: uniHeaders,
   });
@@ -117,37 +105,6 @@ test("super admin can still read campus and university profiles by uid", async (
     headers: adminHeaders,
   });
   assert.equal(uniRes.status, 200);
-});
-
-test("POST /api/campus/request ignores spoofed campus_admin_uid and uses req.user.id", async (t) => {
-  resetMocks();
-  setDbHandler((_sql, _vals, cb) => cb(null, []));
-  const { baseUrl, close } = await startExpressApp(buildTestApp());
-  t.after(close);
-
-  const realUserId = "real-campus-admin-uid";
-  const spoofedUserId = "spoofed-victim-uid";
-
-  const res = await fetch(`${baseUrl}/api/campus/request`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      ...makeAuthHeader({ id: realUserId, role: "campus" }),
-    },
-    body: JSON.stringify({
-      campus_admin_uid: spoofedUserId,
-      university_id: "uni-1",
-      campus_name: "Lahore Campus",
-      city: "Lahore",
-    }),
-  });
-
-  assert.equal(res.status, 201);
-
-  const insertCall = getDbCalls().find((c) => c.sql.includes("INSERT INTO campus_verification"));
-  assert.ok(insertCall, "expected INSERT INTO campus_verification query");
-  assert.equal(insertCall.values[1], realUserId);
-  assert.notEqual(insertCall.values[1], spoofedUserId);
 });
 
 test("POST /api/university/documents ignores spoofed user_uid and uses req.user.id", async (t) => {

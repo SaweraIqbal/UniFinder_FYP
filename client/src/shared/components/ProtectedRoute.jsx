@@ -1,5 +1,6 @@
-import { Navigate } from "react-router-dom";
+import { Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "../../features/auth/AuthContext";
+import { safeReturnTo } from "../utils/returnTo";
 
 const ROLE_HOME = {
   admin: "/admin/dashboard",
@@ -24,11 +25,12 @@ function PageLoader() {
 
 export const PublicOnlyRoute = ({ children, allowStudent = false }) => {
   const { user, loading } = useAuth();
+  const location = useLocation();
 
   if (loading) return <PageLoader />;
 
   if (user && !(allowStudent && user.role === "student")) {
-    return <Navigate to={ROLE_HOME[user.role] ?? "/homepage"} replace />;
+    return <Navigate to={safeReturnTo(location.state?.from, user.role) || (ROLE_HOME[user.role] ?? "/homepage")} replace />;
   }
 
   return children;
@@ -36,11 +38,12 @@ export const PublicOnlyRoute = ({ children, allowStudent = false }) => {
 
 const ProtectedRoute = ({ children, role }) => {
   const { user, loading } = useAuth();
+  const location = useLocation();
 
   if (loading) return <PageLoader />;
 
   if (!user) {
-    return <Navigate to="/login" replace />;
+    return <Navigate to="/login" state={{ from: location.pathname + location.search }} replace />;
   }
 
   if (role !== undefined) {

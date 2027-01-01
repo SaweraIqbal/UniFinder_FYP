@@ -176,6 +176,12 @@ const PROFILE_COLUMNS = [
   ["guardian_contact",      "VARCHAR(20)  NULL"],
   ["cnic_doc_url",          "VARCHAR(500) NULL"],
   ["photo_url",             "VARCHAR(500) NULL"],
+  ["whatsapp",              "VARCHAR(20)  NULL"],
+  ["father_cnic",           "VARCHAR(20)  NULL"],
+  ["father_occupation",     "VARCHAR(100) NULL"],
+  ["mailing_address",       "TEXT         NULL"],
+  ["father_cnic_doc_url",   "VARCHAR(500) NULL"],
+  ["domicile_doc_url",      "VARCHAR(500) NULL"],
   ["profile_completeness",  "TINYINT UNSIGNED NOT NULL DEFAULT 0"],
   ["updated_at",            "DATETIME NULL ON UPDATE CURRENT_TIMESTAMP"],
 ];

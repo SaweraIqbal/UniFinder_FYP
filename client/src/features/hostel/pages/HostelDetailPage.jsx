@@ -1,5 +1,5 @@
 ﻿import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useLocation, useParams } from "react-router-dom";
 import {
   ArrowLeft,
   BedDouble,
@@ -172,6 +172,7 @@ function InfoRow({ icon: Icon, label, value, href }) {
 
 export default function HostelDetailPage() {
   const { id } = useParams();
+  const location = useLocation();
   const [hostel, setHostel] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -227,7 +228,7 @@ export default function HostelDetailPage() {
           {error || "This listing is not public right now."}
         </p>
         <Link
-          to="/"
+          to={`/hostels${location.search}`}
           className="mt-6 inline-flex items-center gap-2 rounded-xl bg-orange-500 px-5 py-2.5 text-sm font-semibold text-white hover:bg-orange-600"
         >
           <ArrowLeft size={16} /> Back to hostels
@@ -253,23 +254,25 @@ export default function HostelDetailPage() {
     hostel.mess?.menu && typeof hostel.mess.menu === "object"
       ? Object.entries(hostel.mess.menu).filter(([, value]) => value)
       : [];
-  const hasMess =
+  const hasMess = Boolean(
     hostel.mess &&
     (hostel.mess.available != null ||
       hostel.mess.charges ||
       hostel.mess.menuPhoto ||
-      menuEntries.length);
-  const hasFees =
+      menuEntries.length)
+  );
+  const hasFees = Boolean(
     hostel.securityFee ||
     hostel.securityTypes?.length ||
-    hostel.otherFees?.length;
+    hostel.otherFees?.length
+  );
   const mainContact = hostel.inquiryNumber || hostel.contactPhone || hostel.ownerContact;
 
   return (
     <div className="bg-slate-50 pb-16">
       <div className="mx-auto max-w-6xl px-5 pt-6">
         <Link
-          to="/"
+          to={`/hostels${location.search}`}
           className="inline-flex items-center gap-2 text-sm font-semibold text-slate-600 hover:text-orange-500"
         >
           <ArrowLeft size={16} /> Back to hostels
@@ -318,7 +321,7 @@ export default function HostelDetailPage() {
                 },
                 {
                   label: "Total rooms",
-                  value: hostel.roomsCount || "—",
+                  value: hostel.roomsCount ?? "—",
                   icon: BedDouble,
                 },
                 {
@@ -614,10 +617,10 @@ export default function HostelDetailPage() {
 
               <div className="mt-4 grid grid-cols-2 gap-2 text-sm">
                 <span className="rounded-xl bg-slate-50 px-3 py-2 text-slate-600">
-                  {hostel.roomsCount || 0} rooms
+                  {hostel.roomsCount ?? "—"} rooms
                 </span>
                 <span className="rounded-xl bg-slate-50 px-3 py-2 text-slate-600">
-                  {hostel.seatsAvailable ?? 0} beds free
+                  {hostel.seatsAvailable ?? "—"} beds free
                 </span>
               </div>
 

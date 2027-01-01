@@ -67,6 +67,12 @@ const parseJsonValue = (value, fallback) => {
   }
 };
 
+const nullableNumber = (value) => {
+  if (value == null || value === "") return null;
+  const number = Number(value);
+  return Number.isFinite(number) ? number : null;
+};
+
 const amenityList = (value) => {
   const amenities = parseJsonValue(value, {});
   const source = Array.isArray(amenities)
@@ -731,12 +737,20 @@ export const getPublicHostels = async (req, res) => {
           lng: hostel.lng ?? null,
           campus_id: hostel.campus_id ?? null,
           city: hostel.city || hostel.campus_city || null,
+          rent_min: completion.counts.rentMin,
           rent_max: completion.counts.rentMax,
           rooms_count: completion.counts.roomsCount,
           seats_available: completion.counts.seatsAvailable,
           photos_count: completion.counts.photosCount,
           // Distinct room types available — used by client room-type filter
           room_types: [...new Set(bundle.rooms.map((r) => r.room_type).filter(Boolean))],
+          room_type_rents: bundle.rooms.map((room) => ({
+            room_type: room.room_type,
+            monthly_rent:
+              room.monthly_rent != null && Number.isFinite(Number(room.monthly_rent))
+                ? Number(room.monthly_rent)
+                : null,
+          })),
           amenities: listingAmenityNames(bundle.listing),
           amenities_full: amenitiesFull,
           cover_photo: cover?.image_url || null,
@@ -750,9 +764,9 @@ export const getPublicHostels = async (req, res) => {
                          : null,
           // Coerce string money values safely; preserve missing data as null
           // (never default to 0 — 0 would exclude these hostels from "max ≤ X" filters)
-          mess_charges:    listingMess.charges    != null ? (Number(listingMess.charges) || null)  : null,
+          mess_charges:    nullableNumber(listingMess.charges),
           mess_frequency:  listingMess.frequency  || null,   // "one"|"two"|"three"
-          security_fee:    listingSec.fee         != null ? (Number(listingSec.fee)     || null)  : null,
+          security_fee:    nullableNumber(listingSec.fee),
         };
       })
       .filter(Boolean);
@@ -784,7 +798,30 @@ export const getPublicHostels = async (req, res) => {
     const campusCards = campusHostels.map((hostel) => {
       const photos = photosByHostel.get(hostel.id) || [];
       const amenities = parseJsonValue(hostel.amenities, []);
-      const rentMin = Number(hostel.rent_min);
+      const roomsDetail = parseJsonValue(hostel.rooms_detail, []);
+      const roomRents = Array.isArray(roomsDetail)
+        ? roomsDetail.map((room) => ({
+            room_type: room.type || room.room_type || room.name || null,
+            monthly_rent:
+              room.monthly_rent != null && Number.isFinite(Number(room.monthly_rent))
+                ? Number(room.monthly_rent)
+                : null,
+          }))
+        : [];
+      const listedRents = roomRents
+        .map((room) => room.monthly_rent)
+        .filter((rent) => rent != null && rent > 0);
+      const rowRentMin = Number(hostel.rent_min);
+      const rentMin = listedRents.length ? Math.min(...listedRents) : rowRentMin;
+      const rentMax = listedRents.length ? Math.max(...listedRents) : null;
+      const includedMeals = Array.isArray(roomsDetail)
+        ? roomsDetail.map((room) => room.included_meals).filter(Boolean)
+        : [];
+      const hasMessAmenity =
+        Array.isArray(amenities) &&
+        amenities.some((item) => String(typeof item === "string" ? item : item?.name || "")
+          .trim().toLowerCase() === "mess");
+      const hasMess = hasMessAmenity || includedMeals.length > 0;
 
       return {
         id: hostel.id,
@@ -800,16 +837,13 @@ export const getPublicHostels = async (req, res) => {
           (hostel.distance_km != null ? `${Number(hostel.distance_km)} km from campus` : null),
         // 0 is falsy-treated as "no data" — only store if actually positive
         rent_min: (Number.isFinite(rentMin) && rentMin > 0) ? rentMin : null,
-        rent_max: null,
-        rooms_count: Number(hostel.rooms || 0),
+        rent_max: (Number.isFinite(rentMax) && rentMax > 0) ? rentMax : null,
+        rooms_count: nullableNumber(hostel.rooms),
         // campus_hostels table stores no live seat inventory — use null not 0
         seats_available: null,
         // Extract room types from rooms_detail JSON if present
-        room_types: (() => {
-          const detail = parseJsonValue(hostel.rooms_detail, []);
-          if (!Array.isArray(detail) || !detail.length) return [];
-          return [...new Set(detail.map((r) => r.type || r.room_type || r.name).filter(Boolean))];
-        })(),
+        room_types: [...new Set(roomRents.map((room) => room.room_type).filter(Boolean))],
+        room_type_rents: roomRents,
         photos_count: photos.length,
         amenities: (Array.isArray(amenities) ? amenities : [])
           .map((item) => (typeof item === "string" ? item : item?.name))
@@ -817,8 +851,8 @@ export const getPublicHostels = async (req, res) => {
         amenities_full: (Array.isArray(amenities) ? amenities : [])
           .map((item) =>
             typeof item === "string"
-              ? { name: item, amount: "" }
-              : { name: item?.name ?? "", amount: item?.amount ?? "" }
+              ? { name: item, amount: null }
+              : { name: item?.name ?? "", amount: item?.amount ?? null }
           )
           .filter((x) => x.name),
         cover_photo: photos[0]?.image_url || hostel.campus_cover || null,
@@ -827,7 +861,7 @@ export const getPublicHostels = async (req, res) => {
         campus_id: hostel.campus_id ?? null,
         city: hostel.campus_city || null,
         // campus_hostels has no mess_details / additional_fees columns
-        mess_available:  null,
+        mess_available:  hasMess ? true : null,
         mess_charges:    null,
         mess_frequency:  null,
         security_fee:    null,
@@ -921,10 +955,10 @@ export const getPublicHostelById = async (req, res) => {
           rooms: bundle.rooms.map((room) => ({
             id: room.id,
             type: room.room_type,
-            totalRooms: Number(room.total_rooms || 0),
-            bedsPerRoom: Number(room.beds_per_room || 0),
-            availableBeds: Number(room.available_beds || 0),
-            monthlyRent: Number(room.monthly_rent || 0),
+            totalRooms: nullableNumber(room.total_rooms),
+            bedsPerRoom: nullableNumber(room.beds_per_room),
+            availableBeds: nullableNumber(room.available_beds),
+            monthlyRent: nullableNumber(room.monthly_rent),
             description: room.description || null,
           })),
           amenities: amenityList(listing.amenities),
@@ -1003,7 +1037,7 @@ export const getPublicHostelById = async (req, res) => {
         checkOut: null,
         rentMin: Number.isFinite(rentMin) ? rentMin : null,
         rentMax: null,
-        roomsCount: Number(hostel.rooms || 0),
+        roomsCount: nullableNumber(hostel.rooms),
         roomTypes: Array.isArray(roomsDetail) ? roomsDetail.length : 0,
         totalSeats: null,
         seatsAvailable: null,

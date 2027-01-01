@@ -1100,41 +1100,108 @@ const INITIAL_FILTERS = {
   scholarshipAvailable: false,
 };
 
+function readJsonSearchParam(searchParams, key, fallback) {
+  const value = searchParams.get(key);
+  if (!value) return fallback;
+  try {
+    return JSON.parse(value);
+  } catch {
+    return fallback;
+  }
+}
+
 function HomePage() {
   const navigate = useNavigate();
   const location = useLocation();
   const locationState = location.state || {};
+  const queryParams = new URLSearchParams(location.search);
   // Ref to the campus grid section so the search bar can scroll the user to
   // the (re)filtered cards instead of navigating away.
   const campusSectionRef = useRef(null);
 
-  const [filters, setFilters] = useState(INITIAL_FILTERS);
+  const [filters, setFilters] = useState(() => {
+    const saved = readJsonSearchParam(queryParams, "filters", {});
+    const restored = saved && typeof saved === "object" && !Array.isArray(saved) ? saved : {};
+    const result = { ...INITIAL_FILTERS, ...restored };
+    ["provinces", "cities", "universityType", "campusType", "shifts", "entryTests"]
+      .forEach((key) => {
+        if (!Array.isArray(result[key])) result[key] = INITIAL_FILTERS[key];
+      });
+    return result;
+  });
   // filterOptions is loaded once by CampusGrid and lifted here so both the
   // desktop sidebar and the mobile overlay receive the same live data.
   const [filterOptions, setFilterOptions] = useState({ provinces: [] });
 
   // Seeded from the landing page when a program was picked in its search bar.
-  const [selectedPrograms, setSelectedPrograms] = useState(() =>
-    Array.isArray(locationState.programSelections)
-      ? locationState.programSelections
-      : []
-  );
+  const [selectedPrograms, setSelectedPrograms] = useState(() => {
+    const saved = readJsonSearchParam(queryParams, "programs", null);
+    return Array.isArray(saved)
+      ? saved
+      : Array.isArray(locationState.programSelections) ? locationState.programSelections : [];
+  });
   const [showAdvancedFilters, setShowAdvancedFilters] = useState(true);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
-  const [searchValues, setSearchValues] = useState({
-    program: locationState.program || "",
-    city: locationState.city || "",
-    university: locationState.university || "",
+  const [searchValues, setSearchValues] = useState(() => {
+    const saved = readJsonSearchParam(queryParams, "search", null);
+    return saved && typeof saved === "object"
+      ? {
+          program: typeof saved.program === "string" ? saved.program : "",
+          city: typeof saved.city === "string" ? saved.city : "",
+          university: typeof saved.university === "string" ? saved.university : "",
+        }
+      : {
+          program: locationState.program || "",
+          city: locationState.city || "",
+          university: locationState.university || "",
+        };
+  });
+  const [viewMode, setViewMode] = useState(() =>
+    queryParams.get("viewMode") === "list" ? "list" : "grid"
+  );
+  const [sortBy, setSortBy] = useState(() => queryParams.get("sortBy") || "");
+  const [selectMode, setSelectMode] = useState(() =>
+    queryParams.has("selectMode") ? queryParams.get("selectMode") === "true" : Boolean(locationState.openCompare)
+  );
+  const [selectedIds, setSelectedIds] = useState(() => {
+    const saved = readJsonSearchParam(queryParams, "selectedIds", null);
+    const ids = Array.isArray(saved) ? saved : locationState.preselectedIds;
+    return Array.isArray(ids) ? ids.slice(0, 3) : [];
   });
 
-  // Clear location state from the browser's session-history entry immediately
-  // after we've consumed it. Without this, a hard refresh replays the state
-  // and re-seeds the search fields (e.g. the user sees "A" after refreshing).
+  // Keep the current search state in the URL so returning from another page
+  // restores the same filters, search, and campus-grid preferences.
   useEffect(() => {
-    if (location.state) {
-      navigate(location.pathname + location.search, { replace: true, state: null });
+    const params = new URLSearchParams();
+    if (JSON.stringify(filters) !== JSON.stringify(INITIAL_FILTERS)) {
+      params.set("filters", JSON.stringify(filters));
     }
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+    if (selectedPrograms.length) params.set("programs", JSON.stringify(selectedPrograms));
+    if (searchValues.program || searchValues.city || searchValues.university) {
+      params.set("search", JSON.stringify(searchValues));
+    }
+    if (sortBy) params.set("sortBy", sortBy);
+    if (viewMode !== "grid") params.set("viewMode", viewMode);
+    if (selectMode) params.set("selectMode", "true");
+    if (selectedIds.length) params.set("selectedIds", JSON.stringify(selectedIds));
+
+    const search = params.toString();
+    navigate(
+      { pathname: location.pathname, search: search ? `?${search}` : "", hash: location.hash },
+      { replace: true, state: null },
+    );
+  }, [
+    filters,
+    selectedPrograms,
+    searchValues,
+    sortBy,
+    viewMode,
+    selectMode,
+    selectedIds,
+    navigate,
+    location.pathname,
+    location.hash,
+  ]);
 
   const handleProgramToggle = (selection) =>
     setSelectedPrograms((prev) =>
@@ -1264,10 +1331,14 @@ function HomePage() {
           onResetAll={handleResetAll}
           showFilters={showAdvancedFilters}
           onFilterOptionsLoad={setFilterOptions}
-          initialSelection={{
-            preselectedIds: locationState.preselectedIds,
-            openCompare: locationState.openCompare,
-          }}
+          viewMode={viewMode}
+          setViewMode={setViewMode}
+          sortBy={sortBy}
+          setSortBy={setSortBy}
+          selectMode={selectMode}
+          setSelectMode={setSelectMode}
+          selectedIds={selectedIds}
+          setSelectedIds={setSelectedIds}
         />
       </section>
       {/* <PublicHostelsSection /> */}
@@ -1300,20 +1371,19 @@ function CampusGrid({
   searchCity,
   searchUniversity,
   onResetAll,
-  initialSelection,
   onFilterOptionsLoad,
+  viewMode,
+  setViewMode,
+  sortBy,
+  setSortBy,
+  selectMode,
+  setSelectMode,
+  selectedIds,
+  setSelectedIds,
 }) {
   const navigate = useNavigate();
-  const [viewMode, setViewMode] = useState("grid");
-  const [sortBy, setSortBy] = useState("");
   const [sortOpen, setSortOpen] = useState(false);
   const sortRef = useRef(null);
-  const [selectMode, setSelectMode] = useState(Boolean(initialSelection?.openCompare));
-  const [selectedIds, setSelectedIds] = useState(() =>
-    Array.isArray(initialSelection?.preselectedIds)
-      ? initialSelection.preselectedIds.slice(0, 3)
-      : []
-  );
   const MAX_SELECT = 3;
 
   // ── Initial campus card limit ("View All" reveals the rest) ────────────

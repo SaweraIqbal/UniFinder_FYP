@@ -120,6 +120,8 @@ const AMENITY_ALIASES = {
   "generator":   "Generator / UPS",
   "electricity backup generator ups": "Generator / UPS",
   "electricity backup / generator / ups": "Generator / UPS",
+  "security":    "Security",
+  "security guard": "Security",
 };
 
 const toTitle = (s) => {
@@ -154,15 +156,16 @@ const SCROLLBAR_CSS = `
 // ─────────────────────────────────────────────────────────────────────────────
 // HERO SEARCH BAR
 // ─────────────────────────────────────────────────────────────────────────────
-function HeroSearchBar({ campuses, onSearch, onFiltersChange }) {
-  const [campusQuery,  setCampusQuery]  = useState("");
-  const [city,         setCity]         = useState("");
-  const [name,         setName]         = useState("");
+function HeroSearchBar({ campuses, onSearch, onFiltersChange, filters }) {
+  const [campusDraft,  setCampusDraft]  = useState(null);
   const [campusOpen,   setCampusOpen]   = useState(false);
   const [cityOpen,     setCityOpen]     = useState(false);
   const [activeField,  setActiveField]  = useState(null); // "campus"|"city"|"name"
   const wrapperRef  = useRef(null);
-  const campusIdRef = useRef("");   // stores selected campus id
+  const city = filters.city;
+  const name = filters.nameSearch;
+  const selectedCampus = campuses.find((campus) => campus.id === filters.campus);
+  const campusQuery = campusDraft ?? selectedCampus?.name ?? "";
 
   /* close all on outside click */
   useEffect(() => {
@@ -192,15 +195,12 @@ function HeroSearchBar({ campuses, onSearch, onFiltersChange }) {
   }, [city]);
 
   const handleCampusQueryChange = (value) => {
-    setCampusQuery(value);
-    campusIdRef.current = "";
+    setCampusDraft(value);
     onFiltersChange({ campusId: "" });
   };
 
   const handleCampusSelect = (campus) => {
-    campusIdRef.current = campus.id;
-    setCampusQuery(campus.name);
-    setCity(campus.city || "");
+    setCampusDraft(null);
     setCampusOpen(false);
     setActiveField(null);
     onFiltersChange({ campusId: campus.id, city: campus.city || "" });
@@ -208,7 +208,7 @@ function HeroSearchBar({ campuses, onSearch, onFiltersChange }) {
 
   const handleSearch = (e) => {
     e.preventDefault();
-    onSearch({ campusId: campusIdRef.current, city, name });
+    onSearch({ campusId: campusDraft !== null ? "" : filters.campus, city, name });
   };
 
   const anyActive = activeField !== null;
@@ -254,8 +254,7 @@ function HeroSearchBar({ campuses, onSearch, onFiltersChange }) {
               {campusQuery
                 ? <button type="button" onClick={(e) => {
                     e.stopPropagation();
-                    setCampusQuery("");
-                    campusIdRef.current = "";
+                    setCampusDraft(null);
                     onFiltersChange({ campusId: "" });
                   }}
                     className="w-5 h-5 rounded-full bg-gray-100 hover:bg-orange-100 flex items-center justify-center">
@@ -313,7 +312,6 @@ function HeroSearchBar({ campuses, onSearch, onFiltersChange }) {
                 value={city}
                 onChange={(e) => {
                   const value = e.target.value;
-                  setCity(value);
                   setCityOpen(true);
                   onFiltersChange({ city: value });
                 }}
@@ -324,7 +322,6 @@ function HeroSearchBar({ campuses, onSearch, onFiltersChange }) {
               {city
                 ? <button type="button" onClick={(e) => {
                     e.stopPropagation();
-                    setCity("");
                     onFiltersChange({ city: "" });
                   }}
                     className="w-5 h-5 rounded-full bg-gray-100 hover:bg-orange-100 flex items-center justify-center">
@@ -348,7 +345,6 @@ function HeroSearchBar({ campuses, onSearch, onFiltersChange }) {
                     <li key={c}
                       onMouseDown={(e) => {
                         e.preventDefault();
-                        setCity(c);
                         setCityOpen(false);
                         setActiveField(null);
                         onFiltersChange({ city: c });
@@ -388,7 +384,6 @@ function HeroSearchBar({ campuses, onSearch, onFiltersChange }) {
                 value={name}
                 onChange={(e) => {
                   const value = e.target.value;
-                  setName(value);
                   onFiltersChange({ name: value });
                 }}
                 onFocus={() => setActiveField("name")}
@@ -398,7 +393,6 @@ function HeroSearchBar({ campuses, onSearch, onFiltersChange }) {
               {name && (
                 <button type="button" onClick={(e) => {
                     e.stopPropagation();
-                    setName("");
                     onFiltersChange({ name: "" });
                   }}
                   className="w-5 h-5 rounded-full bg-gray-100 hover:bg-orange-100 flex items-center justify-center">
@@ -441,7 +435,6 @@ function HeroSearchBar({ campuses, onSearch, onFiltersChange }) {
             <MapPin size={14} className="text-gray-300 shrink-0" />
             <input type="text" value={city} onChange={(e) => {
               const value = e.target.value;
-              setCity(value);
               onFiltersChange({ city: value });
             }}
               placeholder="Select or type city…"
@@ -455,7 +448,6 @@ function HeroSearchBar({ campuses, onSearch, onFiltersChange }) {
             <Search size={14} className="text-gray-300 shrink-0" />
             <input type="text" value={name} onChange={(e) => {
               const value = e.target.value;
-              setName(value);
               onFiltersChange({ name: value });
             }}
               placeholder="Type to search…"
@@ -604,7 +596,15 @@ function FilterSidebar({ filters, setFilters, onReset, campuses, rentBounds, all
           <div>
             <span className="text-xs text-slate-500 mb-1 block">Near campus</span>
             <div className="relative">
-              <select value={filters.campus} onChange={(e) => set("campus", e.target.value)}
+              <select
+                value={filters.campus}
+                onChange={(e) =>
+                  setFilters((p) => ({
+                    ...p,
+                    campus: e.target.value,
+                    radius: DEFAULT_FILTERS.radius,
+                  }))
+                }
                 className="w-full appearance-none py-2 pl-3 pr-7 text-xs rounded-xl border border-slate-200
                   bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-orange-400 focus:border-orange-400"
                 aria-label="Filter by campus">
@@ -626,7 +626,7 @@ function FilterSidebar({ filters, setFilters, onReset, campuses, rentBounds, all
               {!campusHasGps ? (
                 <p className="text-xs text-amber-600 bg-amber-50 border border-amber-100
                   rounded-xl px-3 py-2 leading-relaxed">
-                  Location data not available for this campus. Distance filter cannot be applied.
+                    Location data is unavailable. Showing only hostels linked directly to this campus.
                 </p>
               ) : (
                 <>
@@ -1033,7 +1033,7 @@ function SeatBadge({ seats }) {
 const PLACEHOLDER =
   "https://images.unsplash.com/photo-1555854877-bab0e564b8d5?w=800&auto=format&fit=crop&q=80";
 
-function HostelCard({ hostel, viewMode, isSelected, onSelect, onCostClick, showCostButton }) {
+function HostelCard({ hostel, viewMode, isSelected, onSelect, onCostClick, showCostButton, returnSearch }) {
   const navigate         = useNavigate();
   const [saved, setSaved]   = useState(false);
   const [imgErr, setImgErr] = useState(false);
@@ -1124,7 +1124,7 @@ function HostelCard({ hostel, viewMode, isSelected, onSelect, onCostClick, showC
                 Calculate Cost
               </button>
             )}
-            <button type="button" onClick={(e) => { e.stopPropagation(); navigate(`/hostels/${hostel.id}`); }}
+            <button type="button" onClick={(e) => { e.stopPropagation(); navigate(`/hostels/${hostel.id}${returnSearch}`); }}
               className="w-full py-2 text-xs font-semibold text-slate-600 border border-slate-200
                 rounded-xl hover:bg-slate-50 transition-all
                 focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-400">
@@ -1206,7 +1206,7 @@ function HostelCard({ hostel, viewMode, isSelected, onSelect, onCostClick, showC
           <span className="line-clamp-2">{location}</span>
         </div>
 
-        {/* Stats — rooms + seats only */}
+        {/* Stats — rooms + seats + rent */}
         <div className="flex items-center gap-4 text-xs text-slate-500">
           <div className="flex items-center gap-1.5">
             <Home size={13} className="text-slate-400 shrink-0" />
@@ -1223,6 +1223,9 @@ function HostelCard({ hostel, viewMode, isSelected, onSelect, onCostClick, showC
             </span>
           </div>
         </div>
+        <p className="mt-2.5 text-xs font-semibold text-slate-700">
+          {rentLabel}
+        </p>
 
         {/* CTAs */}
         <div className={`mt-auto pt-4 ${showCostButton ? "grid grid-cols-2 gap-2" : ""}`}>
@@ -1236,7 +1239,7 @@ function HostelCard({ hostel, viewMode, isSelected, onSelect, onCostClick, showC
             </button>
           )}
           <button type="button"
-            onClick={(e) => { e.stopPropagation(); navigate(`/hostels/${hostel.id}`); }}
+            onClick={(e) => { e.stopPropagation(); navigate(`/hostels/${hostel.id}${returnSearch}`); }}
             className={`py-2.5 text-xs font-semibold rounded-xl transition-all
               focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-400
               ${showCostButton
@@ -1287,6 +1290,7 @@ function CostDialog({ hostel, selectedRoomType, activeFilters, onClose }) {
     let roomRent   = null;
     let roomLabel  = "Starting from";
     let roomNoMatch = false;
+    let roomRentNotListed = true;
 
     if (Array.isArray(detail.rooms) && detail.rooms.length > 0) {
       const normalise = (s) => String(s ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -1297,12 +1301,20 @@ function CostDialog({ hostel, selectedRoomType, activeFilters, onClose }) {
 
       if (selectedRoomType && !matchRoom) roomNoMatch = true;
 
-      const useRoom = matchRoom ?? detail.rooms.reduce(
-        (min, r) => (Number(r.monthlyRent) < Number(min?.monthlyRent ?? Infinity) ? r : min), null
+      const pricedRooms = detail.rooms.filter((room) => {
+        const rent = Number(room.monthlyRent);
+        return Number.isFinite(rent) && rent > 0;
+      });
+      const useRoom = matchRoom || pricedRooms.reduce(
+        (min, room) => (Number(room.monthlyRent) < Number(min?.monthlyRent ?? Infinity) ? room : min), null
       );
       if (useRoom) {
-        roomRent  = Number(useRoom.monthlyRent) || 0;
         roomLabel = useRoom.type ?? "Room";
+        const rent = Number(useRoom.monthlyRent);
+        if (Number.isFinite(rent) && rent > 0) {
+          roomRent = rent;
+          roomRentNotListed = false;
+        }
       }
     }
 
@@ -1313,7 +1325,7 @@ function CostDialog({ hostel, selectedRoomType, activeFilters, onClose }) {
     const messFreqMap  = { one: "1× per day", two: "2× per day", three: "3× per day" };
     const messFreqText = messAvail ? (messFreqMap[mess.frequency] ?? "") : "";
     const messPolicy   = mess?.policy
-      ? (mess.policy === "mandatory" ? "Mandatory" : "Optional")
+      ? (["mandatory", "compulsory"].includes(String(mess.policy).toLowerCase()) ? "Mandatory" : "Optional")
       : null;
 
     /* Security */
@@ -1337,11 +1349,13 @@ function CostDialog({ hostel, selectedRoomType, activeFilters, onClose }) {
 
     /* Totals */
     const amenExtra     = amenRows.reduce((s, r) => s + (r.included ? 0 : r.amount), 0);
-    const monthlyTotal  = (roomRent ?? 0) + (messPolicy === "Optional" ? 0 : messCharges) + amenExtra;
-    const firstMonth    = monthlyTotal + secFee;
+    const monthlyTotal  = roomRent == null
+      ? null
+      : roomRent + (messPolicy === "Optional" ? 0 : messCharges) + amenExtra;
+    const firstMonth    = monthlyTotal == null ? null : monthlyTotal + secFee;
 
     return {
-      roomRent, roomLabel, roomNoMatch,
+      roomRent, roomLabel, roomNoMatch, roomRentNotListed,
       messAvail, messCharges, messFreqText, messPolicy,
       secFee, secTypes, secRefund,
       amenRows,
@@ -1426,11 +1440,15 @@ function CostDialog({ hostel, selectedRoomType, activeFilters, onClose }) {
                   {/* Room rent */}
                   <CostRow icon={<DoorOpen size={15} className="text-orange-500" />}
                     label={`Room rent${cost.roomLabel !== "Starting from" ? ` (${cost.roomLabel})` : ""}`}
-                    value={cost.roomRent != null ? pkr(cost.roomRent) + " /mo" : "—"}
+                    value={cost.roomRent != null ? pkr(cost.roomRent) + " /mo" : "Not disclosed"}
                     note={
                       cost.roomNoMatch
-                        ? `"${selectedRoomType}" room not listed by this hostel — showing cheapest available`
-                        : cost.roomLabel === "Starting from"
+                        ? cost.roomRent != null
+                          ? `"${selectedRoomType}" room not listed by this hostel — showing cheapest priced room`
+                          : `"${selectedRoomType}" room and rent are not listed by this hostel`
+                        : cost.roomRentNotListed
+                          ? "Rent not disclosed by owner"
+                          : cost.roomLabel === "Starting from"
                           ? "Select a room type for exact rent"
                           : null
                     } />
@@ -1460,7 +1478,9 @@ function CostDialog({ hostel, selectedRoomType, activeFilters, onClose }) {
                 {/* Monthly subtotal */}
                 <div className="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between">
                   <span className="text-sm font-bold text-slate-800">Monthly total</span>
-                  <span className="text-sm font-bold text-orange-500">{pkr(cost.monthlyTotal)}</span>
+                  <span className="text-sm font-bold text-orange-500">
+                    {cost.monthlyTotal != null ? pkr(cost.monthlyTotal) : "—"}
+                  </span>
                 </div>
               </section>
 
@@ -1484,7 +1504,9 @@ function CostDialog({ hostel, selectedRoomType, activeFilters, onClose }) {
                     <span className="text-sm font-bold text-slate-800">First-month total</span>
                     <p className="text-[10px] text-slate-400 mt-0.5">Monthly + security deposit</p>
                   </div>
-                  <span className="text-lg font-extrabold text-orange-500">{pkr(cost.firstMonth)}</span>
+                  <span className="text-lg font-extrabold text-orange-500">
+                    {cost.firstMonth != null ? pkr(cost.firstMonth) : "—"}
+                  </span>
                 </div>
               </section>
 
@@ -1766,8 +1788,6 @@ export default function HostelListingPage() {
   const [apiError, setApiError] = useState(false);
 
   /* ── UI ── */
-  const [viewMode,         setViewMode]         = useState("grid");
-  const [sortBy,           setSortBy]           = useState("newest");
   const [visibleCount,     setVisibleCount]      = useState(PAGE_SIZE);
   const [mobileOpen,       setMobileOpen]        = useState(false);
   const [costHostel,       setCostHostel]        = useState(null);  // hostel object for dialog
@@ -1778,6 +1798,16 @@ export default function HostelListingPage() {
     const rentMinParam = searchParams.get("rentMin") ?? "";
     const rentMaxParam = searchParams.get("rentMax") ?? "";
     const roomTypeParam = searchParams.get("roomType") ?? "";
+    const parseArrayParam = (key) => {
+      const value = searchParams.get(key);
+      if (!value) return [];
+      try {
+        const parsed = JSON.parse(value);
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return value.split(",").filter(Boolean);
+      }
+    };
     return {
       ...DEFAULT_FILTERS,
       city:       searchParams.get("city")     ?? "",
@@ -1789,11 +1819,27 @@ export default function HostelListingPage() {
       roomTypes:  roomTypeParam ? roomTypeParam.split(",").filter(Boolean) : [],
       rentMin:    rentMinParam  ? rentMinParam : "",
       rentMax:    rentMaxParam  ? rentMaxParam : "",
+      seatsOnly:  searchParams.get("seatsOnly") === "true",
+      messFilter: searchParams.get("messFilter") ?? "any",
+      maxMessCharge: searchParams.get("maxMessCharge") ?? "",
+      mealFreq: parseArrayParam("mealFreq").map(Number).filter((value) => [1, 2, 3].includes(value)),
+      amenities: parseArrayParam("amenities").map(String),
+      includedOnly: searchParams.get("includedOnly") === "true",
+      maxDeposit: searchParams.get("maxDeposit") ?? "",
+      radius: Number(searchParams.get("radius")) || DEFAULT_FILTERS.radius,
     };
   });
+  const [viewMode, setViewMode] = useState(() =>
+    searchParams.get("viewMode") === "list" ? "list" : "grid"
+  );
+  const [sortBy, setSortBy] = useState(() =>
+    SORT_OPTIONS.some((option) => option.id === searchParams.get("sortBy"))
+      ? searchParams.get("sortBy")
+      : "newest"
+  );
   const [heroSearchResetKey, setHeroSearchResetKey] = useState(0);
 
-  /* ── Sync filters → URL (300ms debounce) ── */
+  /* ── Sync filters and listing preferences → URL (300ms debounce) ── */
   const syncRef = useRef(null);
   useEffect(() => {
     clearTimeout(syncRef.current);
@@ -1807,10 +1853,20 @@ export default function HostelListingPage() {
       if (filters.rentMin)                  p.set("rentMin",  String(filters.rentMin));
       if (filters.rentMax)                  p.set("rentMax",  String(filters.rentMax));
       if (filters.roomTypes.length)         p.set("roomType", filters.roomTypes.join(","));
+      if (filters.seatsOnly)                p.set("seatsOnly", "true");
+      if (filters.messFilter !== "any")     p.set("messFilter", filters.messFilter);
+      if (filters.maxMessCharge)            p.set("maxMessCharge", String(filters.maxMessCharge));
+      if (filters.mealFreq.length)          p.set("mealFreq", JSON.stringify(filters.mealFreq));
+      if (filters.amenities.length)         p.set("amenities", JSON.stringify(filters.amenities));
+      if (filters.includedOnly)             p.set("includedOnly", "true");
+      if (filters.maxDeposit)               p.set("maxDeposit", String(filters.maxDeposit));
+      if (filters.radius !== DEFAULT_FILTERS.radius) p.set("radius", String(filters.radius));
+      if (sortBy !== "newest")              p.set("sortBy", sortBy);
+      if (viewMode !== "grid")              p.set("viewMode", viewMode);
       setSearchParams(p, { replace: true });
     }, 300);
     return () => clearTimeout(syncRef.current);
-  }, [filters, setSearchParams]);
+  }, [filters, sortBy, viewMode, setSearchParams]);
 
   /* ── Load hostels ── */
   // loadHostels is kept as a useCallback only for the retry button's stable ref.
@@ -1837,13 +1893,27 @@ export default function HostelListingPage() {
       .then((r) => r.json())
       .then((d) => {
         const list = Array.isArray(d) ? d : (d.campuses ?? []);
-        setCampuses(list.map((c) => ({
-          id:   c.id,
-          name: c.name ?? "",
-          city: c.city ?? "",
-          lat:  c.lat  ?? null,
-          lng:  c.lng  ?? null,
-        })));
+        setCampuses(
+          list
+            .filter((c) => c?.name && c.name.trim())
+            .map((c) => {
+              const rawName = c.name.trim();
+              const uniName = (c.university_name ?? "").trim();
+              const displayName =
+                uniName &&
+                !rawName.toLowerCase().includes(uniName.toLowerCase()) &&
+                rawName.length <= 24
+                  ? `${uniName} – ${rawName}`
+                  : rawName;
+              return {
+                id:   c.id,
+                name: displayName,
+                city: c.city ?? "",
+                lat:  c.lat  ?? null,
+                lng:  c.lng  ?? null,
+              };
+            })
+        );
       })
       .catch(() => {});
   }, []);
@@ -1918,9 +1988,10 @@ export default function HostelListingPage() {
         !h.name.toLowerCase().includes(filters.nameSearch.toLowerCase()))
         return false;
 
-      /* City */
+      /* City — prefer explicit city fields when present so university names in location don't false-match */
       if (filters.city) {
-        const haystack = [h.city, h.campus_city, h.location, h.address]
+        const cityFields = [h.city, h.campus_city].filter(Boolean);
+        const haystack = (cityFields.length ? cityFields : [h.location, h.address])
           .filter(Boolean).join(" ").toLowerCase();
         if (!haystack.includes(filters.city.toLowerCase())) return false;
       }
@@ -1930,26 +2001,22 @@ export default function HostelListingPage() {
         !filters.hostelType.includes(h.hostel_type))
         return false;
 
-      /* Gender — only "boys"/"girls" are valid values; "both"/null pass under "any" */
+      /* Both-gender hostels accept either a boys or girls search. */
       if (filters.gender !== "any") {
         const g = h.gender ? h.gender.toLowerCase() : null;
-        if (g !== filters.gender) return false;
+        if (g !== filters.gender && g !== "both") return false;
       }
 
       /* Room type — OR within selected types, case-insensitive match.
-         h.room_types is a string[] of distinct room types on this hostel.
-         If empty/null → hostel has no room data → pass through (do not exclude). */
+         Hostels without room type data cannot be confirmed as a match. */
       if (filters.roomTypes.length > 0) {
         const hTypes = Array.isArray(h.room_types) ? h.room_types : [];
-        if (hTypes.length > 0) {
-          const normalise = (s) => String(s ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
-          const hNorm = hTypes.map(normalise);
-          const anyMatch = filters.roomTypes.some((sel) =>
-            hNorm.includes(normalise(sel))
-          );
-          if (!anyMatch) return false;
-        }
-        // hTypes.length === 0 → no room inventory data → pass through
+        const normalise = (s) => String(s ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
+        const hNorm = hTypes.map(normalise);
+        const anyMatch = filters.roomTypes.some((sel) =>
+          hNorm.includes(normalise(sel))
+        );
+        if (!anyMatch) return false;
       }
 
       /* Seats available
@@ -1964,10 +2031,9 @@ export default function HostelListingPage() {
          data bounds.  Storing "" initially means "not set" but after one
          slider interaction the value becomes a number.  Compare against
          bounds so campus_hostels with rent_min=null are not excluded when
-         the slider is still at its default full-range position.
-         When a room type is selected, compare against that room type's
-         monthly_rent if available in room_types data; otherwise fall back
-         to the hostel-level rent_min / rent_max range. */
+         the slider is still at its default full-range position. Once the
+         range is restrictive, hostels without matching rent data are excluded.
+         When a room type is selected, compare only against that room type's rent. */
       const rentActive =
         (filters.rentMin !== "" && Number(filters.rentMin) > rentBounds.min) ||
         (filters.rentMax !== "" && Number(filters.rentMax) < rentBounds.max);
@@ -1975,31 +2041,41 @@ export default function HostelListingPage() {
       if (rentActive) {
         const lo = filters.rentMin !== "" ? Number(filters.rentMin) : 0;
         const hi = filters.rentMax !== "" ? Number(filters.rentMax) : Infinity;
-        // null rent = no data → pass through (do not exclude)
-        if (h.rent_min != null || h.rent_max != null) {
-          const rMax = Number(h.rent_max) || Number(h.rent_min) || 0;
-          const rMin = Number(h.rent_min) || 0;
-          if (rMax < lo || (rMin > 0 && rMin > hi)) return false;
-        }
+        const normalise = (s) => String(s ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
+        const prices = filters.roomTypes.length > 0
+          ? (Array.isArray(h.room_type_rents) ? h.room_type_rents : [])
+            .filter((room) =>
+              filters.roomTypes.some((selected) =>
+                normalise(selected) === normalise(room.room_type)
+              )
+            )
+            .map((room) => Number(room.monthly_rent))
+            .filter((rent) => Number.isFinite(rent) && rent > 0)
+          : [h.rent_min, h.rent_max].filter((rent) => rent != null).map(Number)
+            .filter((rent) => Number.isFinite(rent) && rent > 0);
+
+        if (!prices.length) return false;
+        const rMin = Math.min(...prices);
+        const rMax = Math.max(...prices);
+        if (rMax < lo || rMin > hi) return false;
       }
 
-      /* Mess — three-state: true=has mess, false=no mess, null=unknown
-         "With mess"    → exclude false only  (null = unknown → pass through)
-         "Without mess" → exclude true only   (null = unknown → pass through) */
+      /* Mess — only confirmed availability can match "with" or "without". */
       if (filters.messFilter !== "any") {
         const messAvail = h.mess_available; // true | false | null
-        if (filters.messFilter === "with"    && messAvail === false) return false;
-        if (filters.messFilter === "without" && messAvail === true)  return false;
+        if (messAvail == null) return false;
+        if (filters.messFilter === "with" && messAvail !== true) return false;
+        if (filters.messFilter === "without" && messAvail !== false) return false;
 
         if (filters.messFilter === "with" && filters.maxMessCharge !== "") {
-          if (h.mess_charges != null) {
-            if (Number(h.mess_charges) > Number(filters.maxMessCharge)) return false;
-          }
+          const messCharge = Number(h.mess_charges);
+          if (h.mess_charges == null || !Number.isFinite(messCharge) ||
+            messCharge > Number(filters.maxMessCharge)) return false;
         }
         if (filters.messFilter === "with" && filters.mealFreq.length > 0) {
           const freqMap = { one: 1, two: 2, three: 3 };
-          const hFreq   = freqMap[h.mess_frequency] ?? null;
-          if (hFreq !== null && !filters.mealFreq.includes(hFreq)) return false;
+          const hFreq = freqMap[h.mess_frequency];
+          if (hFreq == null || !filters.mealFreq.includes(hFreq)) return false;
         }
       }
 
@@ -2008,11 +2084,11 @@ export default function HostelListingPage() {
         // Use amenities_full (has charge data) when present; fall back to amenities[]
         const srcList = Array.isArray(h.amenities_full) && h.amenities_full.length
           ? h.amenities_full
-          : (Array.isArray(h.amenities) ? h.amenities.map((n) => ({ name: n, amount: "" })) : []);
+          : (Array.isArray(h.amenities) ? h.amenities.map((n) => ({ name: n, amount: null })) : []);
 
         const hAmenities = srcList.map((item) => ({
           name:   toTitle(typeof item === "string" ? item : item?.name ?? ""),
-          amount: typeof item === "string" ? "" : (item?.amount ?? ""),
+          amount: typeof item === "string" ? null : (item?.amount ?? null),
         })).filter((x) => x.name);
 
         const allMatch = filters.amenities.every((sel) => {
@@ -2020,42 +2096,43 @@ export default function HostelListingPage() {
           const match = hAmenities.find((a) => a.name === selTitle);
           if (!match) return false;
           if (filters.includedOnly) {
-            // "Included in rent" = amenity has no extra charge (amount blank or 0)
+            // Blank is explicitly marked as included in registered hostel listings;
+            // null means the source did not provide charge information.
+            if (match.amount === "") return true;
+            if (match.amount == null) return false;
             const amt = Number(match.amount);
-            return !match.amount || amt === 0;
+            return Number.isFinite(amt) && amt === 0;
           }
           return true;
         });
         if (!allMatch) return false;
       }
 
-      /* Security deposit max — coerce both sides with Number() before comparing */
+      /* A max-deposit filter requires a disclosed, valid deposit amount. */
       if (filters.maxDeposit !== "") {
-        // null = no data for this hostel → pass through (do not exclude)
-        if (h.security_fee != null) {
-          if (Number(h.security_fee) > Number(filters.maxDeposit)) return false;
-        }
+        const securityFee = Number(h.security_fee);
+        if (h.security_fee == null || !Number.isFinite(securityFee) ||
+          securityFee > Number(filters.maxDeposit)) return false;
       }
 
-      /* Campus proximity — two strategies:
-         1. If the hostel has a campus_id that matches the selected campus,
-            it passes regardless of GPS (handles campus_hostels with null lat/lng).
-         2. Otherwise fall back to haversine radius when both sides have GPS.
-         If the campus itself has no GPS data the radius check is skipped and the
-         sidebar shows the amber warning instead. */
+      /* Use the requested radius whenever both locations are known. If either
+         location is missing, only a direct campus association can confirm a match. */
       if (filters.campus) {
         const campusIdMatch = h.campus_id && h.campus_id === filters.campus;
-        if (!campusIdMatch) {
-          // No direct campus_id match — try GPS radius if campus has coordinates
-          if (selectedCampus?.lat && selectedCampus?.lng) {
-            if (!h.lat || !h.lng) return false;
-            const dist = haversine(
-              Number(selectedCampus.lat), Number(selectedCampus.lng),
-              Number(h.lat),              Number(h.lng)
-            );
-            if (dist > filters.radius) return false;
-          }
-          // If selected campus has no GPS, skip radius entirely (can't filter)
+        const campusHasCoordinates = selectedCampus?.lat != null && selectedCampus?.lng != null;
+        const hostelHasCoordinates = h.lat != null && h.lng != null;
+
+        if (campusHasCoordinates && hostelHasCoordinates) {
+          const dist = haversine(
+            Number(selectedCampus.lat), Number(selectedCampus.lng),
+            Number(h.lat),              Number(h.lng)
+          );
+          if (dist > filters.radius) return false;
+        } else if (!campusIdMatch) {
+          return false;
+        } else if (campusHasCoordinates && h.nearby_distance) {
+          const kmMatch = String(h.nearby_distance).match(/(\d+(?:\.\d+)?)\s*km/i);
+          if (kmMatch && Number(kmMatch[1]) > filters.radius) return false;
         }
       }
 
@@ -2092,6 +2169,7 @@ export default function HostelListingPage() {
   /* ── Handlers ── */
   const handleReset = () => {
     setFilters(DEFAULT_FILTERS);
+    setSortBy("newest");
     setHeroSearchResetKey((key) => key + 1);
   };
 
@@ -2100,6 +2178,7 @@ export default function HostelListingPage() {
       ...p,
       // Use explicit undefined check so clearing a field (empty string) works correctly
       campus:     campusId !== undefined ? campusId : p.campus,
+      radius:     campusId !== undefined && campusId !== p.campus ? DEFAULT_FILTERS.radius : p.radius,
       city:       city     !== undefined ? city     : p.city,
       nameSearch: name     !== undefined ? name     : p.nameSearch,
     }));
@@ -2165,6 +2244,7 @@ export default function HostelListingPage() {
           <HeroSearchBar
             key={heroSearchResetKey}
             campuses={campuses}
+            filters={filters}
             onSearch={handleHeroSearch}
             onFiltersChange={updateHeroFilters}
           />
@@ -2247,6 +2327,7 @@ export default function HostelListingPage() {
                     <HostelCard
                       key={hostel.id}
                       hostel={hostel}
+                      returnSearch={searchParams.toString() ? `?${searchParams.toString()}` : ""}
                       viewMode={viewMode}
                       isSelected={false}
                       onSelect={() => {}}
